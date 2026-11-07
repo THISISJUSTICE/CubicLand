@@ -35,7 +35,7 @@ namespace Commar.CubicLand.Cube
         public static float GolemMinMoveTime { get; private set; } = 0.03f;
 
         public static float GolemRotateFriction { get; private set; } = 1.03f;
-        public static float GolemJumpChargeTime { get; private set; } = 0.01f;
+        public static float GolemJumpChargeTime { get; private set; } = 0.1f;
         public static float GolemSizeUpTime { get; private set; } = 0.1f;
 
         public static class Status
