@@ -12,9 +12,9 @@ namespace Commar.CubicLand.Cube
         public bool IsAirborne { get; }
         public IGolemGeometryProvider GeometryProvider { get; }
 
-        public void Move(Direction direction);
-        public void Rotate(bool isRight);
-        public void StartJumpCharge();
-        public void ReleaseJump();
+        public bool Move(Direction direction);
+        public bool Rotate(bool isRight);
+        public bool StartJumpCharge();
+        public bool ReleaseJump();
     }
 }

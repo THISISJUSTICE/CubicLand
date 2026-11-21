@@ -37,42 +37,45 @@ namespace Commar.CubicLand.Cube
             IsStun = false;
         }
 
-        public void Move(Direction direction)
+        public bool Move(Direction direction)
         {
             if (IsStun || _coroutine != null)
-                return;
+                return false;
 
             StartCoroutine(MoveCoroutine(direction));
+            return true;
         }
 
-        public void Rotate(bool isRight)
+        public bool Rotate(bool isRight)
         {
             if (IsStun || _coroutine != null)
-                return;
+                return false;
 
             Direction direction = Direction.Right;
             if (!isRight)
                 direction = Direction.Left;
 
             StartCoroutine(RotateCoroutine(direction));
+            return true;
         }
 
-        public void StartJumpCharge()
+        public bool StartJumpCharge()
         {
             if (IsStun || MoveState != GolemMoveState.Idle || _coroutine != null)
-                return;
+                return false;
 
             StartCoroutine(StartJumpChargeCoroutine());
+            return true;
         }
 
-        public void ReleaseJump()
+        public bool ReleaseJump()
         {
             if (MoveState != GolemMoveState.Charging)
-                return;
+                return false;
 
             StopCurrentCoroutine();
-
             StartCoroutine(ReleaseJumpCoroutine());
+            return true;
         }
 
         public void ApplyKnockback(Vector3 impulse)
