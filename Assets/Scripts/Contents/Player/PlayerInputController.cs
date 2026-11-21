@@ -35,7 +35,7 @@ namespace Commar.CubicLand.Player
 
             HandleJumpInput();
 
-            if (_inputSource.GetInput(PlayerInputType.Jump) || _motionController.IsStun)
+            if (_motionController.MoveState == GolemMoveState.Charging || _motionController.IsStun)
                 return;
 
             BufferMoveInput();
@@ -48,49 +48,39 @@ namespace Commar.CubicLand.Player
 
         private void HandleJumpInput()
         {
-            if (_motionController.IsStun)
-                return;
+            PlayerInputType inputType = PlayerInputType.Jump;
 
-            if (_inputSource.GetInput(PlayerInputType.Jump) && _motionController.MoveState == GolemMoveState.Idle)
+            if (!_inputSource.GetInput(inputType) || _inputSource.GetInputUp(inputType))
+            {
+                _motionController.ReleaseJump();
+                ResetBufferedInput();
+            }
+            else if (_inputSource.GetInput(inputType))
             {
                 _motionController.StartJumpCharge();
                 ResetBufferedInput();
             }
-            else if (!_inputSource.GetInput(PlayerInputType.Jump) && _motionController.MoveState == GolemMoveState.Charging)
-                _motionController.ReleaseJump();
         }
 
         private void BufferMoveInput()
         {
-            if (SetInput(PlayerInputType.MoveFront))
+            if (BufferClickInput(PlayerInputType.MoveFront))
                 return;
 
-            if (SetInput(PlayerInputType.MoveRight))
+            if (BufferClickInput(PlayerInputType.MoveRight))
                 return;
 
-            if (SetInput(PlayerInputType.MoveLeft))
+            if (BufferClickInput(PlayerInputType.MoveLeft))
                 return;
 
-            if (SetInput(PlayerInputType.MoveBack))
+            if (BufferClickInput(PlayerInputType.MoveBack))
                 return;
 
-            if (SetInput(PlayerInputType.RotateRight))
+            if (BufferClickInput(PlayerInputType.RotateRight))
                 return;
 
-            if (SetInput(PlayerInputType.RotateLeft))
+            if (BufferClickInput(PlayerInputType.RotateLeft))
                 return;
-
-            bool SetInput(PlayerInputType inputType)
-            {
-                if (_inputSource.GetInputDown(inputType))
-                {
-                    _bufferedInput = inputType;
-                    _bufferedInputTime = Time.time;
-                    return true;
-                }
-
-                return false;
-            }
 
             if (_bufferedInput != PlayerInputType.None && _inputSource.GetInput(_bufferedInput))
                 _bufferedInputTime = Time.time;
@@ -142,6 +132,18 @@ namespace Commar.CubicLand.Player
 
             if (!_inputSource.GetInput(_bufferedInput))
                 ResetBufferedInput();
+        }
+
+        private bool BufferClickInput(PlayerInputType inputType)
+        {
+            if (_inputSource.GetInputDown(inputType))
+            {
+                _bufferedInput = inputType;
+                _bufferedInputTime = Time.time;
+                return true;
+            }
+
+            return false;
         }
     }
 }
