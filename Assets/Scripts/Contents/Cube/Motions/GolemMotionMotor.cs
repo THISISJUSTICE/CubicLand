@@ -77,6 +77,7 @@ namespace Commar.CubicLand.Cube
                 return true;
             }
 
+            _chargedHeight = 0f;
             return false;
         }
 
