@@ -52,13 +52,13 @@ namespace Commar.CubicLand.Player
 
             if (!_inputSource.GetInput(inputType) || _inputSource.GetInputUp(inputType))
             {
-                _motionController.ReleaseJump();
-                ResetBufferedInput();
+                if (_motionController.ReleaseJump())
+                    ResetBufferedInput();
             }
             else if (_inputSource.GetInput(inputType))
             {
-                _motionController.StartJumpCharge();
-                ResetBufferedInput();
+                if (_motionController.StartJumpCharge())
+                    ResetBufferedInput();
             }
         }
 

@@ -13,6 +13,7 @@ namespace Commar.CubicLand.Cube
         private readonly List<GolemCubeData> _edgeCubes = new List<GolemCubeData>();
 
         private Coroutine _coroutine;
+        private bool _isChargeReleasing = false;
 
         public GolemMoveState MoveState { get; private set; }
         public bool IsStun { get; private set; }
@@ -70,7 +71,7 @@ namespace Commar.CubicLand.Cube
 
         public bool ReleaseJump()
         {
-            if (MoveState != GolemMoveState.Charging)
+            if (MoveState != GolemMoveState.Charging || _isChargeReleasing)
                 return false;
 
             StopCurrentCoroutine();
@@ -188,6 +189,8 @@ namespace Commar.CubicLand.Cube
 
         private IEnumerator ReleaseJumpCoroutine()
         {
+            _isChargeReleasing = true;
+
             SetMotionConstraints(true, true);
 
             if (_motionMotor.ReleaseJumpForce())
@@ -197,6 +200,8 @@ namespace Commar.CubicLand.Cube
 
             SetIdleState();
             CompleteCurrentCoroutine();
+
+            _isChargeReleasing = false;
         }
 
         private IEnumerator HandleKnockback(bool wasCharging)
