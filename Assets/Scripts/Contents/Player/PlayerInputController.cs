@@ -103,34 +103,36 @@ namespace Commar.CubicLand.Player
                 return;
             }
 
+            bool isSuccess = false;
+
             switch (_bufferedInput)
             {
                 case PlayerInputType.MoveFront:
-                    _motionController.Move(Direction.Front);
+                    isSuccess = _motionController.Move(Direction.Front);
                     break;
 
                 case PlayerInputType.MoveRight:
-                    _motionController.Move(Direction.Right);
+                    isSuccess = _motionController.Move(Direction.Right);
                     break;
 
                 case PlayerInputType.MoveLeft:
-                    _motionController.Move(Direction.Left);
+                    isSuccess = _motionController.Move(Direction.Left);
                     break;
 
                 case PlayerInputType.MoveBack:
-                    _motionController.Move(Direction.Back);
+                    isSuccess = _motionController.Move(Direction.Back);
                     break;
 
                 case PlayerInputType.RotateRight:
-                    _motionController.Rotate(true);
+                    isSuccess = _motionController.Rotate(true);
                     break;
 
                 case PlayerInputType.RotateLeft:
-                    _motionController.Rotate(false);
+                    isSuccess = _motionController.Rotate(false);
                     break;
             }
 
-            if (!_inputSource.GetInput(_bufferedInput))
+            if (!_inputSource.GetInput(_bufferedInput) && isSuccess)
                 ResetBufferedInput();
         }
 
