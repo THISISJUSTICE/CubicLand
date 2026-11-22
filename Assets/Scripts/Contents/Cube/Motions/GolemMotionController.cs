@@ -6,6 +6,8 @@ namespace Commar.CubicLand.Cube
 {
     public class GolemMotionController : IGolemMotionController, ICubeMotionAdjuster, IOnEnablable
     {
+        private const float MOVE_JUMP_HEIGHT = CubeConfig.CUBE_BASE_LENGTH * 0.5f;
+
         private readonly IGolemObject _golemObject;
         private readonly IGroundSensor _groundSensor;
         private readonly GolemMotionMotor _motionMotor;
@@ -14,6 +16,7 @@ namespace Commar.CubicLand.Cube
 
         private Coroutine _coroutine;
         private bool _isChargeReleasing = false;
+        private bool _hasMovedJumping;
 
         public GolemMoveState MoveState { get; private set; }
         public bool IsStun { get; private set; }
@@ -25,6 +28,7 @@ namespace Commar.CubicLand.Cube
             _golemObject = golemObject;
             _motionMotor = new GolemMotionMotor(golemObject);
             _groundSensor = groundSensor;
+            _groundSensor.OnGrounded += OnGrounded;
 
             golemObject.AddUnityRoutine(this);
         }
@@ -32,6 +36,7 @@ namespace Commar.CubicLand.Cube
         public void OnEnable()
         {
             _coroutine = null;
+            _hasMovedJumping = false;
             _motionMotor.OnEnable();
 
             SetIdleState();
@@ -40,16 +45,37 @@ namespace Commar.CubicLand.Cube
 
         public bool Move(Direction direction)
         {
-            if (IsStun || _coroutine != null)
+            if (IsStun || MoveState != GolemMoveState.Idle || _coroutine != null)
                 return false;
 
-            StartCoroutine(MoveCoroutine(direction));
-            return true;
+            if (IsAirborne)
+            {
+                if(_golemObject.Rigidbody.linearVelocity.y > 0f)
+                {
+                    if (!_hasMovedJumping && MoveState != GolemMoveState.Moving)
+                    {
+                        _hasMovedJumping = true;
+                        StartCoroutine(MoveInAirCoroutine(direction));
+                        return true;
+                    }
+                }
+                else
+                {
+
+                }
+            }
+            else
+            {
+                StartCoroutine(MoveCoroutine(direction));
+                return true;
+            }
+
+            return false;
         }
 
         public bool Rotate(bool isRight)
         {
-            if (IsStun || _coroutine != null)
+            if (IsStun || MoveState != GolemMoveState.Idle || _coroutine != null)
                 return false;
 
             Direction direction = Direction.Right;
@@ -102,53 +128,63 @@ namespace Commar.CubicLand.Cube
         public void NormalizePose()
         {
             StopCurrentCoroutine();
-
             StartCoroutine(NormalizePoseCoroutine());
         }
 
         private IEnumerator MoveCoroutine(Direction direction)
         {
             MoveState = GolemMoveState.Moving;
+            _golemObject.Rigidbody.useGravity = false;
 
-            if (IsAirborne)
+            if (direction == Direction.Front)
             {
-                // TODO: 올라가는 도중에만 가능
-                // 일정 높이 이상은 Tumble
-                // 올라가는 도중은 Move (한 칸만 가능)
-                // 점프 가속에 따라 속도 조정
-
                 SetMotionConstraints(false, true);
 
-                float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.CUBE_BASE_LENGTH * 0.5f) / _golemObject.Rigidbody.mass;
-                float duration = velocity / Mathf.Abs(Physics.gravity.y) * 1.2f;
-                yield return _motionMotor.Move(direction, duration);
+                float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
+                float duration = velocity / Mathf.Abs(Physics.gravity.y) * CubeConfig.GolemJumpMoveTimeMultiplier;
+
+                yield return _motionMotor.MoveWithJump(direction, duration, MOVE_JUMP_HEIGHT);
             }
             else
             {
-                _golemObject.Rigidbody.useGravity = false;
+                SetMotionConstraints(false, false);
 
-                if (direction == Direction.Front)
-                {
-                    SetMotionConstraints(false, true);
-
-                    float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.CUBE_BASE_LENGTH * 0.5f) / _golemObject.Rigidbody.mass;
-                    float duration = velocity / Mathf.Abs(Physics.gravity.y) * 1.2f;
-                    yield return _motionMotor.MoveWithJump(direction, duration);
-                }
-                else
-                {
-                    SetMotionConstraints(false, false);
-
-                    _golemObject.SetAttackMode(true);
-                    yield return _motionMotor.MoveWithRoll(direction, CalculateMoveTime());
-                    _golemObject.SetAttackMode(false);
-                }
-
-                _golemObject.Rigidbody.useGravity = true;
+                _golemObject.SetAttackMode(true);
+                yield return _motionMotor.MoveWithRoll(direction, CalculateMoveTime());
+                _golemObject.SetAttackMode(false);
             }
+
+            _golemObject.Rigidbody.useGravity = true;
 
             SetIdleState();
             CompleteCurrentCoroutine();
+        }
+
+        private IEnumerator MoveInAirCoroutine(Direction direction)
+        {
+            float gravity = Physics.gravity.y;
+
+            MoveState = GolemMoveState.Moving;
+
+            SetMotionConstraints(false, true);
+
+            float baseVelocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
+            float baseDuration = baseVelocity / Mathf.Abs(gravity) * CubeConfig.GolemJumpMoveTimeMultiplier;
+            float velocityRatio = Mathf.Max(1f, _golemObject.Rigidbody.linearVelocity.y / baseVelocity);
+            float duration = baseDuration * Mathf.Pow(velocityRatio, CubeConfig.GolemJumpMoveTimeExponent);
+            duration = Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
+
+            yield return _motionMotor.Move(direction, duration);
+
+            SetIdleState();
+            CompleteCurrentCoroutine();
+        }
+
+        private IEnumerator TumbleCoroutine(Direction direction)
+        {
+            // TODO: 높이와 착지까지의 시간을 기준으로 Tumble 분기
+            // yield return _motionMotor.Tumble(direction, duration);
+            throw new System.NotImplementedException();
         }
 
         private IEnumerator RotateCoroutine(Direction direction)
@@ -249,6 +285,11 @@ namespace Commar.CubicLand.Cube
         private float CalculateMoveTime()
         {
             return _golemObject.CalculateMoveTime(CubeConfig.GolemInitMoveTime, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
+        }
+
+        private void OnGrounded()
+        {
+            _hasMovedJumping = false;
         }
 
         private void StopCurrentCoroutine()

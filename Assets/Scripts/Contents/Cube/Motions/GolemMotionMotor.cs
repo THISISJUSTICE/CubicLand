@@ -141,14 +141,53 @@ namespace Commar.CubicLand.Cube
         /// <summary>
         /// 바닥에 붙었을 때만 정상 동작함
         /// </summary>
-        public IEnumerator MoveWithJump(Direction direction, float duration)
+        public IEnumerator MoveWithJump(Direction direction, float duration, float jumpHeight)
         {
-            yield return MoveWithJumpCoroutine(direction, duration, CubeConfig.CUBE_BASE_LENGTH * 0.5f);
+            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
+            Vector3 startPosition = _golemObject.Rigidbody.position;
+            Vector3 targetPosition = startPosition + moveDirection * CubeConfig.CUBE_BASE_LENGTH;
+            FixedStepTimer timer = new FixedStepTimer(duration);
+
+            while (!timer.IsCompleted)
+            {
+                float ratio = timer.Progress;
+                float heightRatio = ratio < 0.5f ? ratio * 2f : (1f - ratio) * 2f;
+
+                Vector3 position = Vector3.Lerp(startPosition, targetPosition, ratio);
+                position.y += jumpHeight * heightRatio;
+                _golemObject.Rigidbody.MovePosition(position);
+
+                yield return timer.Advance();
+            }
+
+            _golemObject.Rigidbody.position = CubeUtil.GetNormalizedPosition(targetPosition);
         }
 
         public IEnumerator Move(Direction direction, float duration)
         {
-            yield return MoveWithJumpCoroutine(direction, duration, 0f);
+            Rigidbody rigidbody = _golemObject.Rigidbody;
+            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
+            Vector3 startPosition = rigidbody.position;
+            Vector3 targetPosition = startPosition + moveDirection * CubeConfig.CUBE_BASE_LENGTH;
+            FixedStepTimer timer = new FixedStepTimer(duration);
+
+            while (!timer.IsCompleted)
+            {
+                Vector3 position = Vector3.Lerp(startPosition, targetPosition, timer.Progress);
+                Vector3 velocity = (position - rigidbody.position) / Time.fixedDeltaTime;
+                velocity.y = rigidbody.linearVelocity.y;
+                rigidbody.linearVelocity = velocity;
+
+                yield return timer.Advance();
+            }
+
+            Vector3 finalPosition = CubeUtil.GetNormalizedPosition(targetPosition);
+            finalPosition.y = rigidbody.position.y;
+            rigidbody.position = finalPosition;
+            Vector3 finalVelocity = rigidbody.linearVelocity;
+            finalVelocity.x = 0f;
+            finalVelocity.z = 0f;
+            rigidbody.linearVelocity = finalVelocity;
         }
 
         public IEnumerator Rotate(Direction direction, float duration)
@@ -265,29 +304,6 @@ namespace Commar.CubicLand.Cube
 
             _golemObject.Rigidbody.position += (1f - previousAxisScale) * golemHeight / 2f * Vector3.up;
             Transform.localScale = Vector3.one;
-        }
-
-        private IEnumerator MoveWithJumpCoroutine(Direction direction, float duration, float moveHeight)
-        {
-            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
-            Vector3 startPosition = Transform.position;
-            Vector3 targetPosition = startPosition + moveDirection * CubeConfig.CUBE_BASE_LENGTH;
-
-            FixedStepTimer timer = new FixedStepTimer(duration);
-
-            while (!timer.IsCompleted)
-            {
-                float ratio = timer.Progress;
-                float heightRatio = ratio < 0.5f ? ratio * 2f : (1f - ratio) * 2f;
-
-                Vector3 position = Vector3.Lerp(startPosition, targetPosition, ratio);
-                position.y += moveHeight * heightRatio;
-                _golemObject.Rigidbody.MovePosition(position);
-
-                yield return timer.Advance();
-            }
-
-            _golemObject.Rigidbody.position = CubeUtil.GetNormalizedPosition(targetPosition);
         }
 
         private void UpdateGeometryData()
