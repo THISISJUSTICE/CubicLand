@@ -134,6 +134,54 @@ namespace Commar.CubicLand.Cube
             UpdateGeometryData();
         }
 
+        /// <summary>
+        /// duration은 90도 회전에 걸리는 시간. 이미 회전 중이면 다음 정규 각도까지의 시간만 사용함.
+        /// </summary>
+        public IEnumerator MoveWithGroundedRoll(Direction direction, float duration)
+        {
+            Rigidbody rigidbody = _golemObject.Rigidbody;
+            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
+            Vector3 axis = Vector3.Cross(Vector3.up, moveDirection).normalized;
+
+            Quaternion startRotation = rigidbody.rotation;
+            Quaternion normalizedRotation = CubeUtil.GetNormalizedRotation(startRotation);
+            Quaternion difference = normalizedRotation * Quaternion.Inverse(startRotation);
+            difference.ToAngleAxis(out float remainingAngle, out Vector3 differenceAxis);
+            if (remainingAngle > 180f)
+                remainingAngle -= 360f;
+            if (Vector3.Dot(differenceAxis, axis) < 0f)
+                remainingAngle = -remainingAngle;
+            if (remainingAngle <= 0.001f)
+                remainingAngle += 90f;
+
+            Quaternion targetRotation = CubeUtil.GetNormalizedRotation(Quaternion.AngleAxis(remainingAngle, axis) * startRotation);
+            Vector3 support = GetGroundedRollSupport(startRotation, moveDirection);
+            float groundHeight = rigidbody.position.y + support.y;
+            FixedStepTimer timer = new FixedStepTimer(duration * remainingAngle / 90f);
+            Quaternion previousRotation = startRotation;
+
+            while (!timer.IsCompleted)
+            {
+                Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, timer.Progress);
+                support = GetGroundedRollSupport(previousRotation, moveDirection);
+                Vector3 pivot = rigidbody.position + support;
+                Quaternion deltaRotation = rotation * Quaternion.Inverse(previousRotation);
+                Vector3 position = pivot + deltaRotation * (rigidbody.position - pivot);
+
+                Vector3 nextSupport = GetGroundedRollSupport(rotation, moveDirection);
+                position.y = groundHeight - nextSupport.y;
+                rigidbody.MovePosition(position);
+                rigidbody.MoveRotation(rotation);
+                previousRotation = rotation;
+
+                yield return timer.Advance();
+            }
+
+            rigidbody.ClearVelocity();
+            rigidbody.rotation = targetRotation;
+            UpdateGeometryData();
+        }
+
         public IEnumerator Tumble(Direction direction, float duration)
         {
             // TODO: 구현
@@ -423,6 +471,44 @@ namespace Commar.CubicLand.Cube
             }
 
             return CubeConfig.CORE_POSITION;
+        }
+
+        private Vector3 GetGroundedRollSupport(Quaternion rotation, Vector3 moveDirection)
+        {
+            Vector3 localDown = Quaternion.Inverse(rotation) * Vector3.down;
+            Vector3 localForward = Quaternion.Inverse(rotation) * moveDirection;
+            Direction3D downDirection = DirectionUtils.ConvertDirection(localDown);
+
+            _golemObject.StructureData.FindVisibleCubes(downDirection, _edgeCubes);
+
+            Vector3 corner = Vector3.zero;
+            for (int i = 0; i < 3; i++)
+            {
+                float component = Mathf.Abs(localDown[i]) > 0.0001f ? localDown[i] : localForward[i];
+                if (Mathf.Abs(component) > 0.0001f)
+                    corner[i] = Mathf.Sign(component) * CubeConfig.CUBE_BASE_LENGTH * 0.5f;
+            }
+
+            Vector3 support = Vector3.zero;
+            float lowest = float.PositiveInfinity;
+            float front = float.NegativeInfinity;
+            Vector3 scale = Transform.lossyScale;
+
+            foreach (GolemCubeData cube in _edgeCubes)
+            {
+                Vector3 localPosition = (Vector3)(cube.shapePoisition - CubeConfig.CORE_POSITION) * CubeConfig.CUBE_BASE_LENGTH;
+                Vector3 point = rotation * Vector3.Scale(localPosition + corner, scale);
+                float distance = Vector3.Dot(point, moveDirection);
+
+                if (point.y < lowest - 0.0001f || (Mathf.Abs(point.y - lowest) <= 0.0001f && distance > front))
+                {
+                    support = point;
+                    lowest = point.y;
+                    front = distance;
+                }
+            }
+
+            return support;
         }
     }
 }
