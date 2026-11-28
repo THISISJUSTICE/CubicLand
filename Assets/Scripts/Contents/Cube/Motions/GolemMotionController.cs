@@ -50,7 +50,7 @@ namespace Commar.CubicLand.Cube
 
             if (IsAirborne)
             {
-                if(_golemObject.Rigidbody.linearVelocity.y > 0f)
+                if (_golemObject.Rigidbody.linearVelocity.y > 0f)
                 {
                     if (!_hasMovedJumping && MoveState != GolemMoveState.Moving)
                     {
@@ -190,29 +190,42 @@ namespace Commar.CubicLand.Cube
         private IEnumerator RotateCoroutine(Direction direction)
         {
             MoveState = GolemMoveState.Moving;
+            SetMotionConstraints(false, false);
+            _motionMotor.FindEdgeCubeDatas(Direction3D.Down, _edgeCubes);
 
-            if (IsAirborne)
-            {
-                // TODO: 내려가는 중이면, 회전 속도 약간 가속?
-                // Friction 적용은 없음
-            }
-            else
-            {
-                SetMotionConstraints(false, false);
+            int bottomCount = _edgeCubes.Count;
+            float moveTime = ClampMoveTime(CalculateMoveTime() * 0.9f);
+            float groundDuration = ClampMoveTime(Mathf.Max(moveTime, moveTime * (CubeConfig.GolemRotateFriction * (bottomCount - 1))));
+            float baseSpeed = 1f / moveTime;
+            float groundSpeed = 1f / groundDuration;
+            float speed = IsAirborne ? GetAirSpeed() : groundSpeed;
 
-                _motionMotor.FindEdgeCubeDatas(Direction3D.Down, _edgeCubes);
-                int bottomCount = _edgeCubes.Count;
-                float moveTime = Mathf.Clamp(CalculateMoveTime() * 0.9f, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
-                float duration = Mathf.Max(moveTime, moveTime * (CubeConfig.GolemRotateFriction * (bottomCount - 1)));
-                duration = Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
-
-                _golemObject.SetAttackMode(true);
-                yield return _motionMotor.Rotate(direction, duration);
-                _golemObject.SetAttackMode(false);
-            }
+            _golemObject.SetAttackMode(true);
+            yield return _motionMotor.Rotate(direction, GetRotationSpeed);
+            _golemObject.SetAttackMode(false);
 
             SetIdleState();
             CompleteCurrentCoroutine();
+
+            float ClampMoveTime(float moveTime) => Mathf.Clamp(moveTime, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
+
+            float GetAirSpeed()
+            {
+                float fallSpeed = Mathf.Max(0f, -_golemObject.Rigidbody.linearVelocity.y);
+                float bonus = Mathf.Min(fallSpeed * CubeConfig.GolemAirRotateSpeedRate, CubeConfig.GolemAirRotateMaxSpeedBonus);
+                return baseSpeed * (1f + bonus);
+            }
+
+            float GetRotationSpeed()
+            {
+                if (IsAirborne)
+                    speed = GetAirSpeed();
+                else
+                    speed = Mathf.MoveTowards(speed, groundSpeed,
+                        baseSpeed * Time.fixedDeltaTime / CubeConfig.GolemRotateLandingSlowdownTime);
+
+                return speed;
+            }
         }
 
         private IEnumerator StartJumpChargeCoroutine()

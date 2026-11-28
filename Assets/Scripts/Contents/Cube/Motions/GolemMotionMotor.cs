@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -192,7 +193,7 @@ namespace Commar.CubicLand.Cube
             rigidbody.linearVelocity = finalVelocity;
         }
 
-        public IEnumerator Rotate(Direction direction, float duration)
+        public IEnumerator Rotate(Direction direction, Func<float> rotationSpeedCallback)
         {
             Vector3Int rotateAxisPosition = FindRotateAxis(direction);
             RotateAxisCube = _golemObject.FindCube(rotateAxisPosition);
@@ -209,12 +210,11 @@ namespace Commar.CubicLand.Cube
             Quaternion startViewRotation = ViewRotation;
             Quaternion targetViewRotation = moveRotation * startViewRotation;
 
-            FixedStepTimer timer = new FixedStepTimer(duration);
+            float ratio = 0f;
             bool once = true;
 
-            while (!timer.IsCompleted)
+            while (true)
             {
-                float ratio = timer.Progress;
                 Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, ratio);
 
                 rigidbody.MoveRotation(rotation);
@@ -232,7 +232,12 @@ namespace Commar.CubicLand.Cube
                 positionOffset.y = 0f;
                 rigidbody.position += positionOffset;
 
-                yield return timer.Advance();
+                yield return YieldCache.WaitForFixedUpdate;
+
+                if (ratio >= 1f)
+                    break;
+
+                ratio = Mathf.Min(1f, ratio + rotationSpeedCallback.Invoke() * Time.fixedDeltaTime);
             }
 
             if (once)
