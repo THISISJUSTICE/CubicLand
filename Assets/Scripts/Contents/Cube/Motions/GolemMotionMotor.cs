@@ -127,6 +127,7 @@ namespace Commar.CubicLand.Cube
                 yield return timer.Advance();
             }
 
+            _golemObject.Rigidbody.ClearVelocity();
             _golemObject.Rigidbody.position = CubeUtil.GetNormalizedPosition(_golemObject.Rigidbody.position);
             _golemObject.Rigidbody.rotation = CubeUtil.GetNormalizedRotation(_golemObject.Rigidbody.rotation);
             UpdateGeometryData();
@@ -160,6 +161,7 @@ namespace Commar.CubicLand.Cube
                 yield return timer.Advance();
             }
 
+            _golemObject.Rigidbody.ClearVelocity();
             _golemObject.Rigidbody.position = CubeUtil.GetNormalizedPosition(targetPosition);
         }
 
@@ -233,6 +235,9 @@ namespace Commar.CubicLand.Cube
                 yield return timer.Advance();
             }
 
+            if (once)
+                _moveDirection.Rotate(moveRotation);
+
             Quaternion normalizedRotation = CubeUtil.GetNormalizedRotation(targetRotation);
             Vector3 rotatedFinalAxisPosition = rigidbody.position + normalizedRotation * axisLocalPosition;
             rotatedFinalAxisPosition.y = 0f;
@@ -241,6 +246,11 @@ namespace Commar.CubicLand.Cube
 
             rigidbody.rotation = normalizedRotation;
             rigidbody.position = CubeUtil.GetNormalizedPosition(rigidbody.position + finalPositionOffset);
+            Vector3 finalVelocity = rigidbody.linearVelocity;
+            finalVelocity.x = 0f;
+            finalVelocity.z = 0f;
+            rigidbody.linearVelocity = finalVelocity;
+            rigidbody.angularVelocity = Vector3.zero;
 
             ViewRotation = _moveDirection.GetRotation();
         }
@@ -254,7 +264,7 @@ namespace Commar.CubicLand.Cube
             index /= 2;
             Vector3 scaleDirection = new Vector3[] { Vector3.right, Vector3.up, Vector3.forward }[index];
 
-            float golemHeight = GolemHeight * CubeConfig.CUBE_BASE_LENGTH;
+            float bottomDistance = (GetGolemLength(Direction3D.Down) + 0.5f) * CubeConfig.CUBE_BASE_LENGTH;
             float maxHeight = CubeConfig.CUBE_BASE_LENGTH / 2f + (GolemHeight - 1) * CubeConfig.CUBE_BASE_LENGTH;
             Vector3 previousScale = Transform.localScale;
 
@@ -266,7 +276,7 @@ namespace Commar.CubicLand.Cube
                 float ratio = timer.Progress;
 
                 Transform.localScale = Vector3.one - scaleDirection * ratio / 2f;
-                Transform.position += (Transform.localScale[index] - previousScale[index]) * golemHeight / 2f * Vector3.up;
+                Transform.position += (Transform.localScale[index] - previousScale[index]) * bottomDistance * Vector3.up;
                 _chargedHeight = Mathf.Max(maxHeight * ratio, CubeConfig.CUBE_BASE_LENGTH / 2f);
 
                 previousScale = Transform.localScale;
@@ -283,7 +293,7 @@ namespace Commar.CubicLand.Cube
             Vector3 startScale = Transform.localScale;
             Utils.GetClosestAxisVector(Transform.GetDirections(), Vector3.up, out int index);
             index /= 2;
-            float golemHeight = GolemHeight * CubeConfig.CUBE_BASE_LENGTH;
+            float bottomDistance = (GetGolemLength(Direction3D.Down) + 0.5f) * CubeConfig.CUBE_BASE_LENGTH;
 
             float scaleRate = (1f - startScale[index]) / 0.5f;
             float duration = CubeConfig.GolemSizeUpTime * scaleRate;
@@ -295,14 +305,14 @@ namespace Commar.CubicLand.Cube
                 float ratio = timer.Progress;
                 Vector3 scale = Vector3.Lerp(startScale, Vector3.one, ratio);
 
-                Transform.position += (scale[index] - previousAxisScale) * golemHeight / 2f * Vector3.up;
+                Transform.position += (scale[index] - previousAxisScale) * bottomDistance * Vector3.up;
                 Transform.localScale = scale;
                 previousAxisScale = scale[index];
 
                 yield return timer.Advance();
             }
 
-            _golemObject.Rigidbody.position += (1f - previousAxisScale) * golemHeight / 2f * Vector3.up;
+            _golemObject.Rigidbody.position += (1f - previousAxisScale) * bottomDistance * Vector3.up;
             Transform.localScale = Vector3.one;
         }
 
