@@ -82,7 +82,7 @@ namespace Commar.CubicLand.Cube
             return false;
         }
 
-        public IEnumerator MoveWithRoll(Direction direction, float duration)
+        public IEnumerator MoveWithBoundedRoll(Direction direction, float duration)
         {
             Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
             float halfLine = CubeConfig.CUBE_BASE_LENGTH / 2f;

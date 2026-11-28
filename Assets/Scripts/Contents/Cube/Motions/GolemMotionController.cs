@@ -150,7 +150,7 @@ namespace Commar.CubicLand.Cube
                 SetMotionConstraints(false, false);
 
                 _golemObject.SetAttackMode(true);
-                yield return _motionMotor.MoveWithRoll(direction, CalculateMoveTime());
+                yield return _motionMotor.MoveWithBoundedRoll(direction, CalculateMoveTime());
                 _golemObject.SetAttackMode(false);
             }
 
