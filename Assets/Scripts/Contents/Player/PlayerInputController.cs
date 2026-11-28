@@ -39,6 +39,7 @@ namespace Commar.CubicLand.Player
                 return;
 
             BufferMoveInput();
+            RefreshBufferedInput();
 
             if (_motionController.MoveState != GolemMoveState.Idle)
                 return;
@@ -81,9 +82,6 @@ namespace Commar.CubicLand.Player
 
             if (BufferClickInput(PlayerInputType.RotateLeft))
                 return;
-
-            if (_bufferedInput != PlayerInputType.None && _inputSource.GetInput(_bufferedInput))
-                _bufferedInputTime = Time.time;
         }
 
         private void ResetBufferedInput()
@@ -138,7 +136,8 @@ namespace Commar.CubicLand.Player
 
         private bool BufferClickInput(PlayerInputType inputType)
         {
-            if (_inputSource.GetInputDown(inputType))
+            if (_inputSource.GetInputDown(inputType)
+                || (_bufferedInput == PlayerInputType.None && _inputSource.GetInput(inputType)))
             {
                 _bufferedInput = inputType;
                 _bufferedInputTime = Time.time;
@@ -146,6 +145,12 @@ namespace Commar.CubicLand.Player
             }
 
             return false;
+        }
+
+        private void RefreshBufferedInput()
+        {
+            if (_bufferedInput != PlayerInputType.None && _inputSource.GetInput(_bufferedInput))
+                _bufferedInputTime = Time.time;
         }
     }
 }
