@@ -39,8 +39,15 @@ namespace Commar.CubicLand.Cube
 
         public static float GolemRotateFriction { get; private set; } = 1.03f;
         public static float GolemAirRotateSpeedRate { get; private set; } = 0.1f;
+        public static float GolemAirRotateRadiusDampingRate { get; private set; } = 0.1f;
+        public static float GolemAirRotateTimeRate { get; private set; } = 0.25f;
         public static float GolemAirRotateMaxSpeedBonus { get; private set; } = 2f;
+
         public static float GolemRotateLandingSlowdownTime { get; private set; } = 0.075f;
+        public static float GolemContinuousRotateSpeedRate { get; private set; } = 0.05f;
+        public static float GolemContinuousRotateMaxSpeedBonus { get; private set; } = 4f;
+        public static float GolemContinuousRotateMaxInterval { get; private set; } = 0.1f;
+
         public static float GolemJumpChargeTime { get; private set; } = 0.1f;
         public static float GolemSizeUpTime { get; private set; } = 0.1f;
 

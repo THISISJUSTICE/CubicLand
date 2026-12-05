@@ -82,7 +82,13 @@ namespace Commar.CubicLand.Cube
             return false;
         }
 
-        public IEnumerator MoveWithBoundedRoll(Direction direction, float duration)
+        /// <summary>
+        /// 현재 하단과 구른 뒤 하단까지의 길이를 직각삼각형의 두 변으로 삼아 경계 모서리 기준의 90도 구르기를 수행함.
+        /// 대각선 길이와 회전각의 삼각함수로 Core 궤적을 구하고, 이전 각도와의 차이만 위치에 반영함.
+        /// 속도 콜백은 초당 90도 회전 횟수를 반환해야 하며, 구간 콜백에는 실제 회전을 마친 물리 시간(초)을 전달함.
+        /// 첫 반복부터 진행률을 증가시켜 회전하고, 목표 각도를 적용한 마지막 물리 구간까지 통지함.
+        /// </summary>
+        public IEnumerator MoveWithBoundedRoll(Direction direction, Func<float> rotationSpeedCallback, Action<float> rotationStepCallback)
         {
             Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
             float halfLine = CubeConfig.CUBE_BASE_LENGTH / 2f;
@@ -98,13 +104,16 @@ namespace Commar.CubicLand.Cube
 
             Quaternion startRotation = _golemObject.Rigidbody.rotation;
             Quaternion targetRotation = Quaternion.FromToRotation(moveDirection, _moveDirection.Down) * startRotation;
-            FixedStepTimer timer = new FixedStepTimer(duration);
+            float ratio = 0f;
 
             bool once = true;
 
-            while (!timer.IsCompleted)
+            while (ratio < 1f)
             {
-                float ratio = timer.Progress;
+                float stepDeltaTime = Time.fixedDeltaTime;
+                float speed = rotationSpeedCallback.Invoke();
+                ratio = Mathf.Min(1f, ratio + speed * stepDeltaTime);
+
                 Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, ratio);
                 float angle = Quaternion.Angle(startRotation, rotation);
 
@@ -125,7 +134,8 @@ namespace Commar.CubicLand.Cube
                     UpdateGeometryData();
                 }
 
-                yield return timer.Advance();
+                yield return YieldCache.WaitForFixedUpdate;
+                rotationStepCallback?.Invoke(stepDeltaTime);
             }
 
             _golemObject.Rigidbody.ClearVelocity();
@@ -135,9 +145,12 @@ namespace Commar.CubicLand.Cube
         }
 
         /// <summary>
-        /// duration은 90도 회전에 걸리는 시간. 이미 회전 중이면 다음 정규 각도까지의 시간만 사용함.
+        /// 착지한 수평면을 전제로, 가장 낮은 전방 모서리를 지지점으로 삼아 구르는 방향의 다음 정규 각도까지 회전함.
+        /// 자세별 지지점을 다시 구해 회전축을 바꾸고, 하단 높이를 시작 지면에 맞춰 형상 변화에 따른 들뜸/침하를 보정함.
+        /// 속도 콜백은 제한된 초당 90도 회전 횟수를 반환해야 하며, 남은 각도 비율로 진행률을 환산함.
+        /// 첫 반복부터 진행률을 증가시켜 회전하고, 목표 자세를 적용한 마지막 물리 구간(초)까지 통지함.
         /// </summary>
-        public IEnumerator MoveWithGroundedRoll(Direction direction, float duration)
+        public IEnumerator MoveWithGroundedRoll(Direction direction, Func<float> rotationSpeedCallback, Action<float> rotationStepCallback)
         {
             Rigidbody rigidbody = _golemObject.Rigidbody;
             Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
@@ -157,12 +170,17 @@ namespace Commar.CubicLand.Cube
             Quaternion targetRotation = CubeUtil.GetNormalizedRotation(Quaternion.AngleAxis(remainingAngle, axis) * startRotation);
             Vector3 support = GetGroundedRollSupport(startRotation, moveDirection);
             float groundHeight = rigidbody.position.y + support.y;
-            FixedStepTimer timer = new FixedStepTimer(duration * remainingAngle / 90f);
+            float angleRatio = remainingAngle / 90f;
+            float ratio = 0f;
             Quaternion previousRotation = startRotation;
 
-            while (!timer.IsCompleted)
+            while (ratio < 1f)
             {
-                Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, timer.Progress);
+                float stepDeltaTime = Time.fixedDeltaTime;
+                float speed = rotationSpeedCallback.Invoke();
+                ratio = Mathf.Min(1f, ratio + speed * stepDeltaTime / angleRatio);
+
+                Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, ratio);
                 support = GetGroundedRollSupport(previousRotation, moveDirection);
                 Vector3 pivot = rigidbody.position + support;
                 Quaternion deltaRotation = rotation * Quaternion.Inverse(previousRotation);
@@ -174,7 +192,8 @@ namespace Commar.CubicLand.Cube
                 rigidbody.MoveRotation(rotation);
                 previousRotation = rotation;
 
-                yield return timer.Advance();
+                yield return YieldCache.WaitForFixedUpdate;
+                rotationStepCallback?.Invoke(stepDeltaTime);
             }
 
             rigidbody.ClearVelocity();
@@ -241,7 +260,13 @@ namespace Commar.CubicLand.Cube
             rigidbody.linearVelocity = finalVelocity;
         }
 
-        public IEnumerator Rotate(Direction direction, Func<float> rotationSpeedCallback)
+        /// <summary>
+        /// 하단 후보에서 선택한 큐브 중심을 수평 회전축 위치로 삼아 방향을 전환함.
+        /// 회전에 따라 움직인 축 위치의 XZ 차이만 보정하여 축의 수평 위치를 유지하고 수직 이동은 보존함.
+        /// 속도 콜백은 최대 수평 회전 반경을 받아 초당 90도 회전 횟수를 반환하며, 구간 콜백은 실제 회전을 마친 시간(초)을 받음.
+        /// 첫 반복부터 진행률을 증가시켜 회전하고, 마지막 물리 구간의 통지를 마친 뒤 자세를 보정함.
+        /// </summary>
+        public IEnumerator Rotate(Direction direction, Func<float, float> rotationSpeedCallback, Action<float> rotationStepCallback)
         {
             Vector3Int rotateAxisPosition = FindRotateAxis(direction);
             RotateAxisCube = _golemObject.FindCube(rotateAxisPosition);
@@ -250,6 +275,7 @@ namespace Commar.CubicLand.Cube
             Quaternion startRotation = rigidbody.rotation;
             Vector3 moveDirection = _moveDirection.GetDirection(direction);
             Vector3 axisLocalPosition = (Vector3)(rotateAxisPosition - CubeConfig.CORE_POSITION) * CubeConfig.CUBE_BASE_LENGTH;
+            float radius = GetRotationRadius(axisLocalPosition, startRotation);
             Vector3 axisPosition = rigidbody.position + startRotation * axisLocalPosition;
             axisPosition.y = 0f;
             Quaternion moveRotation = Quaternion.FromToRotation(_moveDirection.Front, moveDirection);
@@ -261,8 +287,12 @@ namespace Commar.CubicLand.Cube
             float ratio = 0f;
             bool once = true;
 
-            while (true)
+            while (ratio < 1f)
             {
+                float stepDeltaTime = Time.fixedDeltaTime;
+                float speed = rotationSpeedCallback.Invoke(radius);
+                ratio = Mathf.Min(1f, ratio + speed * stepDeltaTime);
+
                 Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, ratio);
 
                 rigidbody.MoveRotation(rotation);
@@ -281,11 +311,7 @@ namespace Commar.CubicLand.Cube
                 rigidbody.position += positionOffset;
 
                 yield return YieldCache.WaitForFixedUpdate;
-
-                if (ratio >= 1f)
-                    break;
-
-                ratio = Mathf.Min(1f, ratio + rotationSpeedCallback.Invoke() * Time.fixedDeltaTime);
+                rotationStepCallback?.Invoke(stepDeltaTime);
             }
 
             if (once)
@@ -409,12 +435,17 @@ namespace Commar.CubicLand.Cube
             return Mathf.Abs(_golemObject.StructureData.GetDirectionEdge(ConvertObjectDirection(direction)));
         }
 
+        /// <summary>
+        /// 지정 방향의 끝면에 있는 큐브 중 Core와의 격자 거리가 가장 가까운 좌표들을 축 후보로 반환함.
+        /// 끝면에 있으면서 중심에 가까운 지점을 우선하고, 같은 거리의 후보는 이후 방향별 선택을 위해 함께 남김.
+        /// 후보가 없으면 Core 좌표를 사용하며, 반환 목록은 다음 호출에서 재사용되므로 보관하지 않아야 함.
+        /// </summary>
         private List<Vector3Int> FindAxisCandidates(Direction3D moveDirection)
         {
             _tempList.Clear();
 
             FindEdgeCubeDatas(moveDirection, _edgeCubes);
-            if (_edgeCubes.Count <= 0) // Error
+            if (_edgeCubes.Count <= 0)
             {
                 _tempList.Add(CubeConfig.CORE_POSITION);
                 return _tempList;
@@ -443,6 +474,10 @@ namespace Commar.CubicLand.Cube
             return _tempList;
         }
 
+        /// <summary>
+        /// 하단의 중심 근접 후보를 수평면에 투영하고 조작 기준 방향으로 분류하여 회전축의 격자 좌표를 선택함.
+        /// 후보가 여럿이면 좌/우 회전에 정해진 방향 우선순위를 적용하고, 일치하는 방향이 없으면 Core 좌표를 사용함.
+        /// </summary>
         private Vector3Int FindRotateAxis(Direction direction)
         {
             List<Vector3Int> nearestCubes = FindAxisCandidates(Direction3D.Down);
@@ -473,6 +508,40 @@ namespace Commar.CubicLand.Cube
             return CubeConfig.CORE_POSITION;
         }
 
+        /// <summary>
+        /// 지정된 로컬 축 위치에서 파괴되지 않은 큐브 형상까지의 최대 수평 반경(월드 거리)을 구함.
+        /// 큐브 중심만으로는 외곽을 놓치므로 스케일/회전을 반영한 여덟 꼭짓점을 XZ 평면에 투영하여 가장 먼 점을 찾음.
+        /// 제곱 거리로 최대값을 비교한 뒤 한 번만 제곱근을 취하며, 형상/스케일이 같으면 수직축 회전 중 반경은 일정함.
+        /// </summary>
+        private float GetRotationRadius(Vector3 axisLocalPosition, Quaternion rotation)
+        {
+            float maxSqrRadius = 0f;
+            float halfLine = CubeConfig.CUBE_BASE_LENGTH * 0.5f;
+            Vector3 scale = Transform.lossyScale;
+
+            foreach (GolemCubeData cube in _golemObject.StructureData.CubeDatas.Values)
+            {
+                if (cube.IsBreaked)
+                    continue;
+
+                Vector3 center = (Vector3)(cube.shapePoisition - CubeConfig.CORE_POSITION) * CubeConfig.CUBE_BASE_LENGTH;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = new Vector3((i & 1) == 0 ? -halfLine : halfLine,
+                        (i & 2) == 0 ? -halfLine : halfLine, (i & 4) == 0 ? -halfLine : halfLine);
+                    Vector3 offset = rotation * (Vector3.Scale(center + corner, scale) - axisLocalPosition);
+                    maxSqrRadius = Mathf.Max(maxSqrRadius, offset.x * offset.x + offset.z * offset.z);
+                }
+            }
+
+            return Mathf.Sqrt(maxSqrRadius);
+        }
+
+        /// <summary>
+        /// 주어진 자세에서 수평 지면을 지지하는 모서리의 Core 기준 월드 오프셋을 구함. moveDirection은 구르는 월드 방향임.
+        /// 아래 방향을 로컬 축으로 변환해 가려지지 않은 큐브를 추리고, 각 큐브의 하단 모서리를 비교함.
+        /// 최저 높이가 같으면 진행 방향의 가장 앞쪽을 선택해 구르기 시작 지점을 정하며, 회전축 방향 성분은 모서리 중앙을 사용함.
+        /// </summary>
         private Vector3 GetGroundedRollSupport(Quaternion rotation, Vector3 moveDirection)
         {
             Vector3 localDown = Quaternion.Inverse(rotation) * Vector3.down;
