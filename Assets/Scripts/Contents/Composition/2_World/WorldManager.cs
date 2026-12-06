@@ -13,17 +13,20 @@ namespace Commar.CubicLand.Composition
 
         private IGolemFactory _golemFactory;
         private RandomStatusEnhancer _statusEnhancer;
+        private RandomObstacleDropper _randomObstacleDropper;
 
         [Inject]
-        public void Initialize(IGolemFactory golemFactory, RandomStatusEnhancer statusEnhancer)
+        public void Initialize(IGolemFactory golemFactory, RandomStatusEnhancer statusEnhancer, RandomObstacleDropper randomObstacleDropper)
         {
             _golemFactory = golemFactory;
             _statusEnhancer = statusEnhancer;
+            _randomObstacleDropper = randomObstacleDropper;
         }
 
         private void Start()
         {
             MakeTempPlayer();
+            DropTempObstacleCubes();
         }
 
         private void MakeTempPlayer()
@@ -42,6 +45,18 @@ namespace Commar.CubicLand.Composition
 
             _inputController.Initialize(player.MotionController);
             _golemFollower.Initialize(player.gameObject, player.MotionController.GeometryProvider);
+
+
+        }
+
+        private void DropTempObstacleCubes()
+        {
+            StartCoroutine(_randomObstacleDropper.DropSequence(
+                    originPosition: Vector3.zero,
+                    count: 50,
+                    interval: 0.5f,
+                    statusPoints: (min: 1, max: 10),
+                    cellBounds: new RectInt(-11, -11, 11, 11)));
         }
     }
 }
