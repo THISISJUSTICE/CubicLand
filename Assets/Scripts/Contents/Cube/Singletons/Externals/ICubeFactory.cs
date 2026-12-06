@@ -18,7 +18,7 @@ namespace Commar.CubicLand.Cube
         public readonly static CubeSpawnOptions IMMEDIATE = new CubeSpawnOptions(false);
         public readonly static CubeSpawnOptions ANIMATED = new CubeSpawnOptions(true);
 
-        public CubeSpawnOptions(bool isAnimating)
+        private CubeSpawnOptions(bool isAnimating)
         {
             IsAnimating = isAnimating;
         }
