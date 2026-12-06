@@ -58,6 +58,7 @@ namespace Commar.CubicLand.Composition
             builder.Register<ObstacleCubeFactory>(Lifetime.Singleton)
                 .AsImplementedInterfaces()
                 .Keyed(CubeFactoryKey.Obstacle);
+            builder.Register<ObstacleCubeDropper>(Lifetime.Singleton);
 
             builder.Register<OrphanedObjectCubeHandler>(Lifetime.Singleton)
                 .AsImplementedInterfaces();
