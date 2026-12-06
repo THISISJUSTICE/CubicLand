@@ -27,10 +27,29 @@ namespace Commar.CubicLand.Game
             AddCube(golemData, golemData.structureData, cubePoint);
         }
 
+        /// <summary>
+        /// 총 증가 포인트를 한 점씩 HP 또는 Armor에 배분하고, 기존 Attack을 보존한 최종 포인트를 한 번 적용함.
+        /// 데이터가 없거나 양수 포인트가 아니면 상태값과 색상을 포함해 변경하지 않음.
+        /// </summary>
         public void EnhanceRandomStatus(CubeData cubeData, int point)
         {
-            // TODO: 구현
-            throw new System.NotImplementedException();
+            if (cubeData == null || point <= 0)
+                return;
+
+            int hpPoint = 0;
+            int armorPoint = 0;
+
+            for (int i = 0; i < point; i++)
+            {
+                if (Random.Range(0, 2) == 0)
+                    hpPoint++;
+                else
+                    armorPoint++;
+            }
+
+            StatusPoint current = cubeData.StatusPoint;
+            cubeData.EnhanceStatus(new StatusPoint(checked(current.HP + hpPoint),
+                checked(current.Armor + armorPoint), current.Attack));
         }
 
         public void ApplyRandomDamage(GolemData golemData, int totalDamage)
