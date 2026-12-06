@@ -8,8 +8,9 @@ namespace Commar.CubicLand.Composition
 {
     public class RootLifetimeScope : LifetimeScope
     {
-        [SerializeField, Min(0)] private int _maxPoolSizeInWindows = 1000;
-        [SerializeField, Min(0)] private int _maxPoolSizeInMobile = 100;
+        [SerializeField, Min(0)] private int _maxPoolSizeInWindows = 50000;
+        [SerializeField, Min(0)] private int _maxPoolSizeInMobile = 10000;
+        [SerializeField, Min(0)] private int _obstaclePrewarmCount = 1000;
         [SerializeField] private UnityLoopHandler _unityLoopHandler;
 
         private int MaxPoolSize
@@ -56,6 +57,7 @@ namespace Commar.CubicLand.Composition
                 .AsImplementedInterfaces()
                 .Keyed(CubeFactoryKey.Core);
             builder.Register<ObstacleCubeFactory>(Lifetime.Singleton)
+                .WithParameter("prewarmCount", _obstaclePrewarmCount)
                 .AsImplementedInterfaces()
                 .Keyed(CubeFactoryKey.Obstacle);
             builder.Register<ObstacleCubeDropper>(Lifetime.Singleton);

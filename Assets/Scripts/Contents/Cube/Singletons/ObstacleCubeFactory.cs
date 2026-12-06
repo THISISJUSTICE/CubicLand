@@ -6,8 +6,9 @@ namespace Commar.CubicLand.Cube
 
         protected override string LoadKey => "ObstacleCube";
 
-        public ObstacleCubeFactory(IObjectPool objectPool, IAsyncAssetLoader assetLoader, ICubeSpawnEffect spawnEffect, ICubeCollisionResolver cubeCollisionResolver)
-            : base(objectPool, assetLoader, spawnEffect)
+        public ObstacleCubeFactory(IObjectPool objectPool, IAsyncAssetLoader assetLoader, ICubeSpawnEffect spawnEffect,
+            ICubeCollisionResolver cubeCollisionResolver, int prewarmCount)
+            : base(objectPool, assetLoader, spawnEffect, prewarmCount)
         {
             _cubeCollisionResolver = cubeCollisionResolver;
         }
