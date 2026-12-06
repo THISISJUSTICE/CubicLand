@@ -14,6 +14,7 @@ namespace Commar.CubicLand.Composition
         protected override void Configure(IContainerBuilder builder)
         {
             builder.Register<RandomStatusEnhancer>(Lifetime.Scoped);
+            builder.Register<RandomObstacleDropper>(Lifetime.Scoped);
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             // TODO: 모바일 InputSource 적용
 #else
