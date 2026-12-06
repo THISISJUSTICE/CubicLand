@@ -9,12 +9,12 @@ namespace Commar.CubicLand.Cube
     public readonly struct ObstacleDropEntry
     {
         public Vector3 LocalOffset { get; }
-        public StatusPoint StatusPoint { get; }
+        public CubeData CubeData { get; }
 
-        public ObstacleDropEntry(Vector3 localOffset, StatusPoint statusPoint)
+        public ObstacleDropEntry(Vector3 localOffset, CubeData cubeData)
         {
             LocalOffset = localOffset;
-            StatusPoint = statusPoint;
+            CubeData = cubeData;
         }
     }
 
@@ -30,13 +30,17 @@ namespace Commar.CubicLand.Cube
         /// <summary>
         /// 로컬 오프셋을 월드 좌표로 변환한 뒤 XZ만 격자에 맞춰 즉시 생성하고 반환함.
         /// 팩토리 초기화 완료 후 호출해야 하며, originRotation은 패턴에만 적용하고 큐브 자체는 기본 회전을 사용함.
+        /// 항목 데이터는 생성마다 복제하므로 같은 패턴을 재사용해도 피해와 상태가 공유되지 않음.
         /// </summary>
         public CubeObject Drop(Vector3 originPosition, Quaternion originRotation, ObstacleDropEntry entry)
         {
+            if (entry.CubeData == null)
+                throw new ArgumentException("투하 항목의 CubeData가 필요합니다.", nameof(entry));
+
             Vector3 worldPosition = originPosition + originRotation * entry.LocalOffset;
             worldPosition = CubeUtil.GetNormalizedPosition(worldPosition);
 
-            CubeObject cube = _obstacleFactory.CreateCube(new CubeData(entry.StatusPoint), CubeSpawnOptions.IMMEDIATE);
+            CubeObject cube = _obstacleFactory.CreateCube(entry.CubeData.Clone(), CubeSpawnOptions.IMMEDIATE);
             Rigidbody rigidbody = cube.GetComponent<Rigidbody>();
             // 재사용된 물체도 이전 자세와 운동량 없이 같은 낙하 조건에서 시작함.
             rigidbody.isKinematic = false;
