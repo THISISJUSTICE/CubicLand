@@ -47,6 +47,16 @@ namespace Commar.CubicLand.Cube
             return clone;
         }
 
+        public void EnhanceStatus(StatusPoint statusPoint)
+        {
+            StatusPoint = statusPoint;
+            if (StatusValue.HP > 0)
+                StatusValue.EnhanceStatus(statusPoint);
+            else
+                StatusValue = new StatusValue(statusPoint);
+            UpdateColor();
+        }
+
         internal void UpdateColor(GolemColorPoint colorPoint)
         {
             ColorPoint = colorPoint;
@@ -56,16 +66,6 @@ namespace Commar.CubicLand.Cube
         internal void UpdateColor()
         {
             UpdateColor(ColorPoint);
-        }
-
-        internal void EnhanceStatus(StatusPoint statusPoint)
-        {
-            StatusPoint = statusPoint;
-            if (StatusValue.HP > 0)
-                StatusValue.EnhanceStatus(statusPoint);
-            else
-                StatusValue = new StatusValue(statusPoint);
-            UpdateColor();
         }
 
         internal void ApplyDamage(float selfMass, Vector3 impulse, CubeData collider, float extraDamage)
