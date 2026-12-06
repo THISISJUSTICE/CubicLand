@@ -10,7 +10,7 @@ namespace Commar.CubicLand.Cube
         private MeshRenderer _meshRenderer;
         private ICubeTrait _cubeTrait;
 
-        public event Action<CubeObject> onCubeDestoried;
+        public event Action<CubeObject> onCubeDestroyed;
 
         public CubeData CubeData { get; private set; }
         public float Mass { get; private set; }
@@ -50,7 +50,7 @@ namespace Commar.CubicLand.Cube
             UpdateCubeObject();
 
             if (CubeData.StatusValue.HP <= 0)
-                onCubeDestoried.Invoke(this);
+                onCubeDestroyed.Invoke(this);
         }
 
         public void UpdateCubeObject()

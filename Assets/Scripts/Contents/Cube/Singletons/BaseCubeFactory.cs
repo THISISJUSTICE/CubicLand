@@ -66,7 +66,7 @@ namespace Commar.CubicLand.Cube
                 cube.Initialize(cubeData);
 
             if (AutoReleaseOnDestroyed)
-                cube.onCubeDestoried += DestoryCube;
+                cube.onCubeDestroyed += DestoryCube;
 
             if (!_managedCubes.ContainsKey(cube))
                 _managedCubes.Add(cube, handle);
@@ -79,7 +79,7 @@ namespace Commar.CubicLand.Cube
 
         public virtual void DestoryCube(CubeObject cube)
         {
-            cube.onCubeDestoried -= DestoryCube;
+            cube.onCubeDestroyed -= DestoryCube;
 
             if (_managedCubes.Remove(cube, out PooledObjectHandle handle))
                 _objectPool.Destroy(handle);

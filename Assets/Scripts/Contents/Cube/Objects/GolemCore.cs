@@ -62,7 +62,7 @@ namespace Commar.CubicLand.Cube
             foreach (GolemCubeHandle handle in _cubes.Values)
             {
                 if (handle.IsValid)
-                    handle.cube.onCubeDestoried -= OnParentCubeDestoried;
+                    handle.cube.onCubeDestroyed -= OnParentCubeDestroyed;
             }
 
             _cubes.Clear();
@@ -134,7 +134,7 @@ namespace Commar.CubicLand.Cube
                     continue;
 
                 _cubes.Add(handle.data.shapePoisition, handle);
-                handle.cube.onCubeDestoried += OnParentCubeDestoried;
+                handle.cube.onCubeDestroyed += OnParentCubeDestroyed;
             }
 
             _golemData.SetAttackMode(false);
@@ -201,10 +201,10 @@ namespace Commar.CubicLand.Cube
             return true;
         }
 
-        private void OnParentCubeDestoried(CubeObject cube)
+        private void OnParentCubeDestroyed(CubeObject cube)
         {
             GolemCubeHandle handle = new GolemCubeHandle(cube);
-            cube.onCubeDestoried -= OnParentCubeDestoried;
+            cube.onCubeDestroyed -= OnParentCubeDestroyed;
 
             if (!handle.IsValid)
                 return;
@@ -220,7 +220,7 @@ namespace Commar.CubicLand.Cube
 
                 _orphanedCubeHandler?.HandleOrphanedCube(childHandle.cube);
                 _cubeFactory.DestoryCube(childHandle.cube);
-                childHandle.cube.onCubeDestoried -= OnParentCubeDestoried;
+                childHandle.cube.onCubeDestroyed -= OnParentCubeDestroyed;
                 _cubes.Remove(child.shapePoisition);
                 childHandle.data.StatusValue.ApplyDamage(childHandle.data.StatusValue.MaxHP);
                 childHandle.data.IsBreaked = true;
@@ -263,7 +263,7 @@ namespace Commar.CubicLand.Cube
             AttachCube(parentHandle, handle);
 
             _cubes.Add(position, handle);
-            handle.cube.onCubeDestoried += OnParentCubeDestoried;
+            handle.cube.onCubeDestroyed += OnParentCubeDestroyed;
 
             UpdateGolemMass();
         }
