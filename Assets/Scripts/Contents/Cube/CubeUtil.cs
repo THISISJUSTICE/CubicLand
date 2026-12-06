@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Commar.CubicLand.Cube
 {
-    internal static class CubeUtil
+    public static class CubeUtil
     {
         public static float CalculateBasicCubeObjectMass()
         {
