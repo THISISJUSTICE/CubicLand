@@ -41,11 +41,12 @@ namespace Commar.CubicLand.Cube
             worldPosition = CubeUtil.GetNormalizedPosition(worldPosition);
 
             CubeObject cube = _obstacleFactory.CreateCube(entry.CubeData.Clone(), CubeSpawnOptions.IMMEDIATE);
-            Rigidbody rigidbody = cube.GetComponent<Rigidbody>();
+            cube.transform.position = worldPosition;
+            cube.transform.rotation = Quaternion.identity;
+
             // 재사용된 물체도 이전 자세와 운동량 없이 같은 낙하 조건에서 시작함.
+            Rigidbody rigidbody = cube.GetComponent<Rigidbody>();
             rigidbody.isKinematic = false;
-            rigidbody.position = worldPosition;
-            rigidbody.rotation = Quaternion.identity;
             rigidbody.ClearVelocity();
             rigidbody.useGravity = true;
             rigidbody.WakeUp();
