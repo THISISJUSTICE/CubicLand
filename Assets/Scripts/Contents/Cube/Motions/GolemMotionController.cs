@@ -5,6 +5,14 @@ namespace Commar.CubicLand.Cube
 {
     internal class GolemMotionController : IGolemMotionController, ICubeMotionAdjuster, IOnEnablable
     {
+        private enum MoveAction
+        {
+            GroundMove,
+            AirMove,
+            GroundRoll,
+            Tumble
+        }
+
         private const float MOVE_JUMP_HEIGHT = CubeConfig.CUBE_BASE_LENGTH * 0.5f;
 
         private readonly IGolemObject _golemObject;
@@ -51,25 +59,25 @@ namespace Commar.CubicLand.Cube
             if (IsStun || MoveState != GolemMoveState.Idle || _coroutine != null)
                 return false;
 
-            if (IsAirborne)
+            MoveAction action = SelectMoveAction(direction);
+            switch (action)
             {
-                if (_golemObject.Rigidbody.linearVelocity.y > 0f && !_hasMovedJumping)
-                {
+                case MoveAction.GroundMove:
+                    StartCoroutine(MoveCoroutine(direction));
+                    break;
+                case MoveAction.AirMove:
                     _hasMovedJumping = true;
                     StartCoroutine(MoveInAirCoroutine(direction));
-                    return true;
-                }
+                    break;
+                case MoveAction.GroundRoll:
+                    StartCoroutine(RollCoroutine(direction), true);
+                    break;
+                case MoveAction.Tumble:
+                    StartCoroutine(TumbleCoroutine(direction), true);
+                    break;
+            }
 
-                StartCoroutine(TumbleCoroutine(direction), true);
-                return true;
-            }
-            else
-            {
-                bool isRoll = direction != Direction.Front
-                    || _rotationAcceleration.CanContinue(GolemRotationType.Roll, direction, Time.fixedTimeAsDouble);
-                StartCoroutine(MoveCoroutine(direction, isRoll), isRoll);
-                return true;
-            }
+            return true;
         }
 
         public bool Rotate(bool isRight)
@@ -130,23 +138,47 @@ namespace Commar.CubicLand.Cube
             StartCoroutine(NormalizePoseCoroutine());
         }
 
-        // 전방도 같은 Roll의 연속성이 유지되면 구르기를 선택하며, 비회전 이동은 기존 점프 이동을 사용함.
-        private IEnumerator MoveCoroutine(Direction direction, bool isRoll)
+        /// <summary>
+        /// 입력 허용 여부를 확인한 뒤 호출하며, 현재 상태를 읽어 이동 종류만 반환함.
+        /// 공중에서는 미사용 상태의 상승 이동만 AirMove이고 나머지는 Tumble임.
+        /// 지상 전방은 같은 방향 Roll의 연속성이 있을 때만 구르며, 상태나 가속을 변경하지 않음.
+        /// </summary>
+        private MoveAction SelectMoveAction(Direction direction)
+        {
+            if (IsAirborne)
+            {
+                if (_golemObject.Rigidbody.linearVelocity.y > 0f && !_hasMovedJumping)
+                    return MoveAction.AirMove;
+
+                return MoveAction.Tumble;
+            }
+
+            if (direction != Direction.Front
+                || _rotationAcceleration.CanContinue(GolemRotationType.Roll, direction, Time.fixedTimeAsDouble))
+                return MoveAction.GroundRoll;
+
+            return MoveAction.GroundMove;
+        }
+
+        private IEnumerator MoveCoroutine(Direction direction)
         {
             MoveState = GolemMoveState.Moving;
+            _golemObject.Rigidbody.useGravity = false;
+            SetMotionConstraints(false, true);
 
-            if (!isRoll)
-            {
-                _golemObject.Rigidbody.useGravity = false;
-                SetMotionConstraints(false, true);
+            float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
+            float duration = velocity / Mathf.Abs(Physics.gravity.y) * CubeConfig.GolemJumpMoveTimeMultiplier;
 
-                float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
-                float duration = velocity / Mathf.Abs(Physics.gravity.y) * CubeConfig.GolemJumpMoveTimeMultiplier;
+            yield return _motionMotor.MoveWithJump(direction, duration, MOVE_JUMP_HEIGHT);
 
-                yield return _motionMotor.MoveWithJump(direction, duration, MOVE_JUMP_HEIGHT);
-            }
-            else
-                yield return _rotationRoutine.Roll(direction);
+            SetIdleState();
+            CompleteCurrentCoroutine();
+        }
+
+        private IEnumerator RollCoroutine(Direction direction)
+        {
+            MoveState = GolemMoveState.Moving;
+            yield return _rotationRoutine.Roll(direction);
 
             SetIdleState();
             CompleteCurrentCoroutine();
