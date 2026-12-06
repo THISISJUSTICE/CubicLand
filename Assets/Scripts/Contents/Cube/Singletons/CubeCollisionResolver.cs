@@ -20,6 +20,9 @@ namespace Commar.CubicLand.Cube
             _resolvedCollisions.Clear();
         }
 
+        /// <summary>
+        /// 충돌 방향마다 피해와 넉백을 한 번 예약함. 접촉 큐브와 넉백을 받는 Rigidbody의 큐브는 서로 다를 수 있음.
+        /// </summary>
         public void OnCollision(GameObject gameObject, ICubeMotionAdjuster motionAdjuster, Collision collision, bool onlyCubeCollision)
         {
             if (gameObject == null || motionAdjuster == null || collision == null)
@@ -31,38 +34,53 @@ namespace Commar.CubicLand.Cube
 
             // TODO: 추후 넉백 테스트해보고, relativeVelocity * mass와 비교하여 더 적절한 계산식으로 수립
             Vector3 impulse = -collision.impulse;
-            CubeObject collisionCube = collision.gameObject.GetComponent<CubeObject>();
+            GameObject otherObject = collision.gameObject;
+            CubeObject collisionCube = otherObject.GetComponent<CubeObject>();
 
             if (collisionCube == null && onlyCubeCollision)
                 return;
 
-            (GameObject, GameObject) collisionDirection = (gameObject, collision.gameObject);
+            (GameObject, GameObject) collisionDirection = (gameObject, otherObject);
             if (!_resolvedCollisions.Add(collisionDirection))
                 return;
 
-            if (collisionCube == null)
-            {
-                _defferedCollisionAction += () =>
-                {
-                    cubeObject.OnDamaged(cubeObject.Mass, impulse, null, CalculateExtraDamage(cubeObject));
-                    motionAdjuster.ApplyKnockback(impulse);
-                };
-            }
-            else
-            {
-                _defferedCollisionAction += () =>
-                {
-                    cubeObject.OnDamaged(cubeObject.Mass, impulse, collisionCube.CubeData, CalculateExtraDamage(cubeObject));
-                    motionAdjuster.ApplyKnockback(impulse);
-                };
-            }
+            CubeData targetData = cubeObject.CubeData;
+            CubeData collisionData = collisionCube != null ? collisionCube.CubeData : null;
+            Rigidbody rigidbody = cubeObject.Collider.attachedRigidbody;
+            CubeObject knockbackCube = rigidbody != null && rigidbody.gameObject != gameObject
+                ? rigidbody.GetComponent<CubeObject>() : cubeObject;
+            CubeData knockbackData = knockbackCube != null ? knockbackCube.CubeData : null;
 
             _defferedCollisionAction += () =>
             {
-                (GameObject, GameObject) pair = MakePair(gameObject, collision.gameObject);
+                if (!IsCurrentCube(cubeObject, targetData))
+                    return;
+
+                cubeObject.OnDamaged(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
+                if (!IsCurrentCube(knockbackCube, knockbackData))
+                    return;
+
+                if (motionAdjuster is MonoBehaviour actor && (actor == null || !actor.IsEnable()))
+                    return;
+
+                motionAdjuster.ApplyKnockback(impulse);
+            };
+
+            (GameObject, GameObject) pair = MakePair(gameObject, otherObject);
+            _defferedCollisionAction += () =>
+            {
                 if (_hitPairs.Add(pair))
                     onHit?.Invoke(gameObject, collision);
             };
+        }
+
+        /// <summary>
+        /// 비활성화된 큐브와 HP가 소진된 큐브를 제외함. 풀에서 다시 활성화돼도 데이터가 바뀌면 이전 충돌의 대상이 아님.
+        /// </summary>
+        private static bool IsCurrentCube(CubeObject cube, CubeData data)
+        {
+            return cube != null && cube.gameObject.activeInHierarchy
+                && data != null && ReferenceEquals(cube.CubeData, data) && data.StatusValue.HP > 0;
         }
 
         private (GameObject, GameObject) MakePair(GameObject a, GameObject b)
