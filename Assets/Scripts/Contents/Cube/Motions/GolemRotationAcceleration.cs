@@ -30,14 +30,23 @@ namespace Commar.CubicLand.Cube
         /// </summary>
         public void Begin(GolemRotationType type, Direction direction, double fixedTime)
         {
-            if (!_hasRotation || type != _lastType || direction != _lastDirection
-                || (!_isRotating && fixedTime - _lastEndTime > CubeConfig.GolemContinuousRotateMaxInterval + 0.000001d))
+            if (!CanContinue(type, direction, fixedTime))
                 Reset();
 
             _lastType = type;
             _lastDirection = direction;
             _hasRotation = true;
             _isRotating = true;
+        }
+
+        /// <summary>
+        /// 상태를 변경하지 않고 동일 유형/방향의 회전이 이어질 수 있는지 판정함.
+        /// 진행 중이거나 종료 물리 시각(초)부터 허용 간격 이내이면 유지하며, 초기화된 상태에서는 인정하지 않음.
+        /// </summary>
+        public bool CanContinue(GolemRotationType type, Direction direction, double fixedTime)
+        {
+            return _hasRotation && type == _lastType && direction == _lastDirection
+                && (_isRotating || fixedTime - _lastEndTime <= CubeConfig.GolemContinuousRotateMaxInterval + 0.000001d);
         }
 
         /// <summary>

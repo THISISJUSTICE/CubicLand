@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Commar.CubicLand.Cube
 {
-    public class GolemMotionController : IGolemMotionController, ICubeMotionAdjuster, IOnEnablable
+    internal class GolemMotionController : IGolemMotionController, ICubeMotionAdjuster, IOnEnablable
     {
         private const float MOVE_JUMP_HEIGHT = CubeConfig.CUBE_BASE_LENGTH * 0.5f;
 
@@ -25,7 +25,7 @@ namespace Commar.CubicLand.Cube
         public bool IsAirborne => !_groundSensor.IsGrounded;
         public IGolemGeometryProvider GeometryProvider => _motionMotor;
 
-        public GolemMotionController(IGolemObject golemObject, IGroundSensor groundSensor)
+        internal GolemMotionController(IGolemObject golemObject, IGroundSensor groundSensor)
         {
             _golemObject = golemObject;
             _motionMotor = new GolemMotionMotor(golemObject);
@@ -53,27 +53,23 @@ namespace Commar.CubicLand.Cube
 
             if (IsAirborne)
             {
-                if (_golemObject.Rigidbody.linearVelocity.y > 0f)
+                if (_golemObject.Rigidbody.linearVelocity.y > 0f && !_hasMovedJumping)
                 {
-                    if (!_hasMovedJumping && MoveState != GolemMoveState.Moving)
-                    {
-                        _hasMovedJumping = true;
-                        StartCoroutine(MoveInAirCoroutine(direction));
-                        return true;
-                    }
+                    _hasMovedJumping = true;
+                    StartCoroutine(MoveInAirCoroutine(direction));
+                    return true;
                 }
-                else
-                {
 
-                }
+                StartCoroutine(TumbleCoroutine(direction), true);
+                return true;
             }
             else
             {
-                StartCoroutine(MoveCoroutine(direction), direction != Direction.Front);
+                bool isRoll = direction != Direction.Front
+                    || _rotationAcceleration.CanContinue(GolemRotationType.Roll, direction, Time.fixedTimeAsDouble);
+                StartCoroutine(MoveCoroutine(direction, isRoll), isRoll);
                 return true;
             }
-
-            return false;
         }
 
         public bool Rotate(bool isRight)
@@ -134,12 +130,13 @@ namespace Commar.CubicLand.Cube
             StartCoroutine(NormalizePoseCoroutine());
         }
 
-        private IEnumerator MoveCoroutine(Direction direction)
+        // 전방도 같은 Roll의 연속성이 유지되면 구르기를 선택하며, 비회전 이동은 기존 점프 이동을 사용함.
+        private IEnumerator MoveCoroutine(Direction direction, bool isRoll)
         {
             MoveState = GolemMoveState.Moving;
             _golemObject.Rigidbody.useGravity = false;
 
-            if (direction == Direction.Front)
+            if (!isRoll)
             {
                 SetMotionConstraints(false, true);
 
@@ -160,8 +157,9 @@ namespace Commar.CubicLand.Cube
 
                 float GetRollSpeed()
                 {
-                    return _rotationAcceleration.UpdateSpeed(baseSpeed, baseSpeed, IsAirborne,
-                        _golemObject.Rigidbody.linearVelocity.y, 0f, Time.fixedDeltaTime, false);
+                    // 지상 회전은 새 하강 가속을 만들지 않고 이전 회전에서 남은 추가분만 감속함.
+                    return _rotationAcceleration.UpdateSpeed(baseSpeed, baseSpeed, false,
+                        0f, 0f, Time.fixedDeltaTime);
                 }
             }
 
@@ -189,11 +187,46 @@ namespace Commar.CubicLand.Cube
             CompleteCurrentCoroutine();
         }
 
+        /// <summary>
+        /// 하강 중 Roll을 시작하며 착지 전후를 하나의 회전 동작으로 관리함.
+        /// 착지하면 원래 목표와 경계 궤적 기준을 유지한 채 지상 제어로 전환하므로 공격/연속 가속 상태를 끊지 않음.
+        /// 종료 시점에만 회전 종료와 Idle 처리를 수행함.
+        /// </summary>
         private IEnumerator TumbleCoroutine(Direction direction)
         {
-            // TODO: 높이와 착지까지의 시간을 기준으로 Tumble 분기
-            // yield return _motionMotor.Tumble(direction, duration);
-            throw new System.NotImplementedException();
+            MoveState = GolemMoveState.Moving;
+            _rotationAcceleration.Begin(GolemRotationType.Roll, direction, Time.fixedTimeAsDouble);
+            float baseSpeed = 1f / CalculateMoveTime();
+            GolemMotionMotor.BoundedRollTrajectory? landingTrajectory = null;
+
+            _golemObject.Rigidbody.useGravity = true;
+            SetMotionConstraints(true, false);
+            _golemObject.SetAttackMode(true);
+
+            yield return _motionMotor.Tumble(direction, GetAirSpeed, OnRotationStep,
+                () => !IsAirborne, trajectory => landingTrajectory = trajectory);
+
+            if (landingTrajectory.HasValue)
+            {
+                _golemObject.Rigidbody.useGravity = false;
+                SetMotionConstraints(false, false);
+                yield return _motionMotor.MoveWithBoundedRoll(direction, GetGroundSpeed, OnRotationStep, landingTrajectory.Value);
+            }
+
+            _rotationAcceleration.End(Time.fixedTimeAsDouble);
+            SetIdleState();
+            CompleteCurrentCoroutine();
+
+            float GetAirSpeed(float radius)
+            {
+                return _rotationAcceleration.UpdateSpeed(baseSpeed, baseSpeed, IsAirborne,
+                    _golemObject.Rigidbody.linearVelocity.y, radius, Time.fixedDeltaTime);
+            }
+
+            float GetGroundSpeed()
+            {
+                return _rotationAcceleration.UpdateSpeed(baseSpeed, baseSpeed, false, 0f, 0f, Time.fixedDeltaTime);
+            }
         }
 
         private IEnumerator RotateCoroutine(Direction direction)
