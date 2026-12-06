@@ -53,10 +53,10 @@ namespace Commar.CubicLand.Composition
         {
             StartCoroutine(_randomObstacleDropper.DropSequence(
                     originPosition: Vector3.zero,
-                    count: 50,
+                    count: 1000,
                     interval: 0.5f,
                     statusPoints: (min: 1, max: 10),
-                    cellBounds: new RectInt(-11, -11, 11, 11)));
+                    cellBounds: new RectInt(-11, -11, 23, 23)));
         }
     }
 }
