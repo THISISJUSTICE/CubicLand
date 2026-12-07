@@ -99,6 +99,12 @@ namespace Commar
             rigidbody.angularVelocity = Vector3.zero;
         }
 
+        public static void ClearVelocityKeepVertical(this Rigidbody rigidbody)
+        {
+            rigidbody.linearVelocity = new Vector3(0f, rigidbody.linearVelocity.y, 0f);
+            rigidbody.angularVelocity = Vector3.zero;
+        }
+
         public static bool IsUnderGravity(this Rigidbody rigidbody)
         {
             return Mathf.Abs(rigidbody.linearVelocity.y) > 0.01f;

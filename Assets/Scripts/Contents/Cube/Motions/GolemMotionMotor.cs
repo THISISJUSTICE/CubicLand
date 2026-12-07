@@ -472,14 +472,10 @@ namespace Commar.CubicLand.Cube
             rotatedFinalAxisPosition.y = 0f;
             Vector3 finalPositionOffset = axisPosition - rotatedFinalAxisPosition;
             finalPositionOffset.y = 0f;
+
             rigidbody.rotation = normalizedRotation;
             rigidbody.position = CubeUtil.GetNormalizedPosition(rigidbody.position + finalPositionOffset);
-
-            Vector3 finalVelocity = rigidbody.linearVelocity;
-            finalVelocity.x = 0f;
-            finalVelocity.z = 0f;
-            rigidbody.linearVelocity = finalVelocity;
-            rigidbody.angularVelocity = Vector3.zero;
+            rigidbody.ClearVelocityKeepVertical();
 
             ViewRotation = _moveDirection.GetRotation();
         }

@@ -61,7 +61,7 @@ namespace Commar.CubicLand.Cube
             if (waitTime > 0f)
                 yield return GlobalRoot.Instance.YieldCache.GetWaitForSeconds(waitTime);
 
-            _rigidbody.ClearVelocity();
+            _rigidbody.ClearVelocityKeepVertical();
             yield return NormalizePoseCoroutine();
         }
 

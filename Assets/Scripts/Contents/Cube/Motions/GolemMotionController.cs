@@ -123,7 +123,7 @@ namespace Commar.CubicLand.Cube
             StopCurrentCoroutine();
             SetStunState();
 
-            _golemObject.Rigidbody.ClearVelocity();
+            _golemObject.Rigidbody.ClearVelocityKeepVertical();
             SetMotionConstraints(false, true);
             _golemObject.Rigidbody.AddForce(impulse, ForceMode.Impulse);
             if (impulse.y > 0f)
@@ -268,7 +268,7 @@ namespace Commar.CubicLand.Cube
             if (waitTime > 0f)
                 yield return GlobalRoot.Instance.YieldCache.GetWaitForSeconds(waitTime);
 
-            _golemObject.Rigidbody.ClearVelocity();
+            _golemObject.Rigidbody.ClearVelocityKeepVertical();
 
             yield return NormalizePoseInternal();
             CompleteCurrentCoroutine();

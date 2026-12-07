@@ -87,7 +87,7 @@ namespace Commar.CubicLand.Cube
         }
 
         /// <summary>
-        /// 위치와 회전을 각 보정량에 비례한 시간 동안 정규화함.
+        /// XZ 위치와 회전을 각 보정량에 비례한 시간 동안 정규화함. Y는 매 물리 스텝의 현재 높이를 유지함.
         /// 보정이 필요한 항목만 목표 자세까지 적용하고, 마지막 명령의 물리 스텝이 끝난 뒤 완료함.
         /// </summary>
         public static IEnumerator NormalizePoseCoroutine(Rigidbody rigidbody)
@@ -113,7 +113,11 @@ namespace Commar.CubicLand.Cube
             {
                 time = Mathf.Min(time + Time.fixedDeltaTime, duration);
                 if (shouldMove)
-                    rigidbody.MovePosition(time >= moveDuration ? endPosition : Vector3.Lerp(startPosition, endPosition, time / moveDuration));
+                {
+                    Vector3 nextPosition = time >= moveDuration ? endPosition : Vector3.Lerp(startPosition, endPosition, time / moveDuration);
+                    nextPosition.y = rigidbody.position.y;
+                    rigidbody.MovePosition(nextPosition);
+                }
                 if (shouldRotate)
                     rigidbody.MoveRotation(time >= rotateDuration ? endRotation : Quaternion.Lerp(startRotation, endRotation, time / rotateDuration));
                 yield return YieldCache.WaitForFixedUpdate;
