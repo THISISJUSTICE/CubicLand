@@ -16,6 +16,7 @@ namespace Commar.CubicLand.Cube
 
         public static float MaxCubeNomalizeTime { get; private set; } = 0.2f;
         public static float MaxCubeNomalizeDistance { get; private set; } = Mathf.Sqrt(CUBE_BASE_LENGTH * 2f);
+        public static float MaxCubeNormalizeAngle { get; private set; } = 45f;
 
         public static float StatusColorRate { get; private set; } = 0.999f;
         public static float GolemColorRate { get; private set; } = 1f - (1f - StatusColorRate) / 3f;
@@ -27,8 +28,8 @@ namespace Commar.CubicLand.Cube
 
         public static float KnockbackDeceleration { get; private set; } = 2f;
         public static float MaxKnockbackTime { get; private set; } = 0.5f;
-        public static float MaxKnockbackDistance { get; private set; } = 5f;
-        public static float MinKnockbackDistance { get; private set; } = 0.7f;
+        public static float MaxKnockbackDistance { get; private set; } = CUBE_BASE_LENGTH * 5f;
+        public static float MinKnockbackDistance { get; private set; } = CUBE_BASE_LENGTH * 0.7f;
 
         public static float GolemInitMoveTime { get; private set; } = 0.4f;
         public static float GolemMaxMoveTime { get; private set; } = 0.8f;
