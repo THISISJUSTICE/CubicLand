@@ -253,7 +253,7 @@ namespace Commar.CubicLand.Cube
         {
             yield return YieldCache.WaitForFixedUpdate;
 
-            float waitTime = CubeUtil.CalculateKnockbackTime(_golemObject.Rigidbody.linearVelocity, _golemObject.Rigidbody.mass);
+            float waitTime = CubeUtil.CalculateKnockbackTime(_golemObject.Rigidbody.linearVelocity);
 
             if (wasCharging)
             {

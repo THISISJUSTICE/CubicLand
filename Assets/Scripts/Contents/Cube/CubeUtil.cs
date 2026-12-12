@@ -16,29 +16,42 @@ namespace Commar.CubicLand.Cube
                 ((float)statusValue.HP / statusValue.MaxHP * statusValue.Armor * CubeConfig.MassRate + 1f);
         }
 
+        public static float CalculateKnockbackImpulse(float mass, float distance)
+        {
+            float speedByDeceleration = Mathf.Sqrt(distance * CubeConfig.KnockbackDeceleration);
+            float speedByTimeLimit = distance / CubeConfig.MaxKnockbackTime;
+            float initialSpeed = Mathf.Max(speedByDeceleration, speedByTimeLimit);
+
+            return mass * initialSpeed;
+        }
+
         public static Vector3 GetValidKnockbackImpulse(Vector3 impulse, float mass)
         {
-            float minForce = Utils.CalculateForceForDistance(mass, CubeConfig.MinKnockbackDistance);
-            float maxForce = Utils.CalculateForceForDistance(mass, CubeConfig.MaxKnockbackDistance);
-            Vector2 impulseXZ = Utils.ConvertXZVector2(impulse);
-            float xzForce = impulseXZ.magnitude;
+            float minImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MinKnockbackDistance);
+            float maxImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MaxKnockbackDistance);
 
-            if (xzForce < minForce)
-                impulse = Vector3.up * impulse.y;
-            else if (xzForce > maxForce)
+            Vector2 horizontalImpulse = Utils.ConvertXZVector2(impulse);
+            float magnitude = horizontalImpulse.magnitude;
+
+            if (magnitude < minImpulse)
             {
-                impulseXZ = impulseXZ.normalized * maxForce;
-                impulse = new Vector3(impulseXZ.x, impulse.y, impulseXZ.y);
+                impulse.x = 0f;
+                impulse.z = 0f;
+            }
+            else if (magnitude > maxImpulse)
+            {
+                horizontalImpulse = horizontalImpulse.normalized * maxImpulse;
+                impulse.x = horizontalImpulse.x;
+                impulse.z = horizontalImpulse.y;
             }
 
             impulse.y = Mathf.Min(impulse.y, CubeConfig.MaxKnockbackDistance);
-
             return impulse;
         }
 
-        public static float CalculateKnockbackTime(Vector3 impulse, float mass)
+        public static float CalculateKnockbackTime(Vector3 linearVelocity)
         {
-            float time = Utils.ConvertXZVector2(impulse).magnitude / mass / CubeConfig.KnockbackDeceleration;
+            float time = Utils.ConvertXZVector2(linearVelocity).magnitude / CubeConfig.KnockbackDeceleration;
 
             return Mathf.Min(CubeConfig.MaxKnockbackTime, time);
         }

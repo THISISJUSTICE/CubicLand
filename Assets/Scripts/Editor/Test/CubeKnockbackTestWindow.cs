@@ -84,7 +84,7 @@ namespace Commar.CubicLand.Editor
             }
 
             EditorGUILayout.LabelField(distanceLabel, distance.ToString("0.###"));
-            float magnitude = Utils.CalculateForceForDistance(mass, distance);
+            float magnitude = CubeUtil.CalculateKnockbackImpulse(mass, distance);
             float yMagnitude = CubeUtil.CalculateLiftForce(rigidbody, distance);
             EditorGUILayout.LabelField("Requested Impulse Magnitude", magnitude.ToString("0.###"));
             EditorGUILayout.LabelField("Knockback Direction");

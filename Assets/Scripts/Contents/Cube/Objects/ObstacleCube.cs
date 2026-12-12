@@ -57,7 +57,7 @@ namespace Commar.CubicLand.Cube
         {
             yield return YieldCache.WaitForFixedUpdate;
 
-            float waitTime = CubeUtil.CalculateKnockbackTime(_rigidbody.linearVelocity, Cube.Mass);
+            float waitTime = CubeUtil.CalculateKnockbackTime(_rigidbody.linearVelocity);
             if (waitTime > 0f)
                 yield return GlobalRoot.Instance.YieldCache.GetWaitForSeconds(waitTime);
 
