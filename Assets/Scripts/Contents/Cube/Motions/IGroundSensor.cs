@@ -13,6 +13,8 @@ namespace Commar.CubicLand.Cube
         public event Action OnGrounded;
 
         public bool GetGroundDistance(out float distance);
+        public bool TryConsumeLandingImpact(out float impulse, out float elapsed);
+        public void ClearLandingImpact();
         public void NotifyAirborne();
     }
 }

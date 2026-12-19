@@ -50,6 +50,8 @@ namespace Commar.CubicLand.Cube
         public static float GolemContinuousRotateMaxInterval { get; private set; } = 0.1f;
 
         public static float GolemJumpChargeTime { get; private set; } = 0.1f;
+        public static float GolemLandingChargeMaxSpeedBonus { get; private set; } = 2f;
+        public static float GolemLandingChargeBonusTime { get; private set; } = 0.3f;
         public static float GolemSizeUpTime { get; private set; } = 0.1f;
 
         public static class Status

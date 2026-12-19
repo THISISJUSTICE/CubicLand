@@ -62,8 +62,9 @@ namespace Commar.CubicLand.Cube
             _context = context;
         }
 
-        public bool UpdateCollision(Collision collision)
+        public bool UpdateCollision(Collision collision, out Vector3 supportNormal)
         {
+            supportNormal = Vector3.zero;
             if (collision == null)
             {
                 Debug.LogWarning($"{nameof(GolemGroundSupportTracker)} received a null collision.", _context);
@@ -153,7 +154,10 @@ namespace Commar.CubicLand.Cube
 
             _isGrounded = true;
             if (!wasGrounded && bestGroundNormalDot > float.NegativeInfinity)
+            {
                 _groundedCollider = bestContact.otherCollider;
+                supportNormal = bestContact.normal;
+            }
             else if (_groundedCollider == null || !_supportColliders.Contains(_groundedCollider))
                 SelectGroundedCollider();
 

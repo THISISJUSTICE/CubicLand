@@ -11,6 +11,7 @@ namespace Commar.CubicLand.Cube
         private GolemGroundDistanceProbe _groundDistanceProbe;
 
         private bool _needIgnoreGround;
+        private (double time, float impulse)? _landing;
 
         public bool IsGrounded => _groundSupportTracker != null && _groundSupportTracker.IsGrounded;
         public Collider GroundedCollider => _groundSupportTracker?.GroundedCollider;
@@ -64,23 +65,55 @@ namespace Commar.CubicLand.Cube
             return _groundDistanceProbe.GetGroundDistance(out distance);
         }
 
+        /// <summary>
+        /// 마지막 착지의 수직 충격량과 경과 시간(초)을 한 번만 반환함.
+        /// 발판을 벗어난 뒤 조회한 기록도 폐기하여 이후 착지에 사용되지 않게 함.
+        /// </summary>
+        public bool TryConsumeLandingImpact(out float impulse, out float elapsed)
+        {
+            ClearLandingImpact();
+            if (!_landing.HasValue || !IsGrounded)
+            {
+                impulse = elapsed = 0f;
+                return false;
+            }
+
+            impulse = _landing.Value.impulse;
+            elapsed = (float)(Time.fixedTimeAsDouble - _landing.Value.time);
+            return true;
+        }
+
+        public void ClearLandingImpact()
+        {
+            _landing = null;
+        }
+
         public void NotifyAirborne()
         {
             _needIgnoreGround = true;
             ClearGroundState();
         }
 
+        /// <summary>
+        /// 새로 접지된 경우에만 충돌 쌍의 합산 충격량을 지지 법선 쪽으로 맞춰 수직 성분을 기록함.
+        /// 착지 알림 중에도 기록을 소비하거나 무효화할 수 있도록 먼저 저장함.
+        /// </summary>
         private void UpdateSupportCollision(Collision collision)
         {
-            if (!_groundSupportTracker.UpdateCollision(collision))
+            if (!_groundSupportTracker.UpdateCollision(collision, out Vector3 supportNormal))
                 return;
 
             _needIgnoreGround = false;
+            Vector3 impulse = collision.impulse;
+            if (Vector3.Dot(impulse, supportNormal) < 0f)
+                impulse = -impulse;
+            _landing = (Time.fixedTimeAsDouble, Mathf.Max(0f, impulse.y));
             OnGrounded?.Invoke();
         }
 
         private void ClearGroundState()
         {
+            ClearLandingImpact();
             _groundSupportTracker?.Clear();
             _groundDistanceProbe?.Clear();
         }

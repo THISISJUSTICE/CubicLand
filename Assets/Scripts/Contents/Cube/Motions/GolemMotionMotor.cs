@@ -480,7 +480,7 @@ namespace Commar.CubicLand.Cube
             ViewRotation = _moveDirection.GetRotation();
         }
 
-        public IEnumerator ChargeJump()
+        public IEnumerator ChargeJump(float timeRatio)
         {
             if (_chargedHeight > 0f)
                 yield break;
@@ -493,7 +493,7 @@ namespace Commar.CubicLand.Cube
             float maxHeight = CubeConfig.CUBE_BASE_LENGTH / 2f + (GolemHeight - 1) * CubeConfig.CUBE_BASE_LENGTH;
             Vector3 previousScale = Transform.localScale;
 
-            float duration = GolemHeight * CubeConfig.GolemJumpChargeTime;
+            float duration = GolemHeight * CubeConfig.GolemJumpChargeTime * timeRatio;
             FixedStepTimer timer = new FixedStepTimer(duration);
 
             while (!timer.IsCompleted)

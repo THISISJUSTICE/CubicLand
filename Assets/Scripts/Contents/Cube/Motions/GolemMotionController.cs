@@ -118,6 +118,7 @@ namespace Commar.CubicLand.Cube
             if (impulse.magnitude <= 0f)
                 return;
 
+            _groundSensor.ClearLandingImpact();
             bool wasCharging = MoveState == GolemMoveState.Charging;
 
             StopCurrentCoroutine();
@@ -228,7 +229,7 @@ namespace Commar.CubicLand.Cube
         {
             MoveState = GolemMoveState.Charging;
             SetMotionConstraints(true, true);
-            yield return _motionMotor.ChargeJump();
+            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio());
             CompleteCurrentCoroutine();
         }
 
@@ -295,6 +296,29 @@ namespace Commar.CubicLand.Cube
         {
             _rotationAcceleration.ResetAirRotationTime();
             _hasMovedJumping = false;
+            if (IsStun)
+                _groundSensor.ClearLandingImpact();
+        }
+
+        /// <summary>
+        /// 새 차지가 시작될 때만 착지 기록을 소비함. 한 칸 높이로 도약하는 데 필요한 충격량을
+        /// 최대 강도로 보고, 남은 유효 시간 비율의 제곱만큼 차지 시간 단축 효과를 적용함.
+        /// </summary>
+        private float ConsumeLandingChargeTimeRatio()
+        {
+            if (!_groundSensor.TryConsumeLandingImpact(out float impulse, out float elapsed))
+                return 1f;
+
+            float duration = CubeConfig.GolemLandingChargeBonusTime;
+            if (elapsed >= duration || impulse <= 0f)
+                return 1f;
+
+            float fullImpulse = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.CUBE_BASE_LENGTH);
+            float strength = Mathf.Clamp01(impulse / fullImpulse);
+            float remaining = 1f - elapsed / duration;
+            float speedBonus = CubeConfig.GolemLandingChargeMaxSpeedBonus * strength * remaining * remaining;
+
+            return 1f / (1f + speedBonus);
         }
 
         private void StopCurrentCoroutine()
