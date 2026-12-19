@@ -13,8 +13,6 @@ namespace Commar.CubicLand.Cube
             Tumble
         }
 
-        private const float MOVE_JUMP_HEIGHT = CubeConfig.CUBE_BASE_LENGTH * 0.5f;
-
         private readonly IGolemObject _golemObject;
         private readonly IGroundSensor _groundSensor;
         private readonly GolemMotionMotor _motionMotor;
@@ -63,7 +61,7 @@ namespace Commar.CubicLand.Cube
             switch (action)
             {
                 case MoveAction.GroundMove:
-                    StartCoroutine(MoveCoroutine(direction));
+                    StartCoroutine(MoveWithJumpCoroutine(direction));
                     break;
                 case MoveAction.AirMove:
                     _hasMovedJumping = true;
@@ -119,7 +117,6 @@ namespace Commar.CubicLand.Cube
                 return;
 
             _groundSensor.ClearLandingImpact();
-            bool wasCharging = MoveState == GolemMoveState.Charging;
 
             StopCurrentCoroutine();
             SetStunState();
@@ -130,7 +127,7 @@ namespace Commar.CubicLand.Cube
             if (impulse.y > 0f)
                 _groundSensor.NotifyAirborne();
 
-            StartCoroutine(HandleKnockback(wasCharging));
+            StartCoroutine(HandleKnockback());
         }
 
         public void NormalizePose()
@@ -161,16 +158,50 @@ namespace Commar.CubicLand.Cube
             return MoveAction.GroundMove;
         }
 
-        private IEnumerator MoveCoroutine(Direction direction)
+        /// <summary>
+        /// 최대 차지 후 발사하고 첫 물리 스텝에서 상승이 확인되면 공중 이동을 한 번만 시작함.
+        /// 복구와 이동은 모두 물리 스텝만 대기하므로 같은 코루틴에서 함께 진행해 중단 시 둘 다 멈추게 함.
+        /// 착지와 두 보간이 모두 끝나기 전에는 홀드 입력을 새 공중 동작으로 받지 않음.
+        /// </summary>
+        private IEnumerator MoveWithJumpCoroutine(Direction direction)
         {
             MoveState = GolemMoveState.Moving;
-            _golemObject.Rigidbody.useGravity = false;
-            SetMotionConstraints(false, true);
+            SetMotionConstraints(true, true);
+            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio(), maxJumpHeight: CubeConfig.GOLEM_MIN_JUMP_HEIGHT);
 
-            float velocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
-            float duration = velocity / Mathf.Abs(Physics.gravity.y) * CubeConfig.GolemJumpMoveTimeMultiplier;
+            bool isLaunched = ReleaseJumpForce();
+            IEnumerator restore = _motionMotor.RestoreScale();
+            IEnumerator move = null;
 
-            yield return _motionMotor.MoveWithJump(direction, duration, MOVE_JUMP_HEIGHT);
+            if (isLaunched)
+            {
+                // Impulse가 적용되기 전의 미세한 수직 속도를 상승으로 오인하지 않도록 한 스텝 진행함.
+                if (!restore.MoveNext())
+                    restore = null;
+                yield return YieldCache.WaitForFixedUpdate;
+                if (IsAirborne && _golemObject.Rigidbody.linearVelocity.y > 0f)
+                {
+                    _hasMovedJumping = true;
+                    SetMotionConstraints(false, true);
+                    move = _motionMotor.Move(direction, CalculateAirMoveDuration());
+                }
+            }
+
+            while (restore != null || move != null)
+            {
+                if (restore != null && !restore.MoveNext())
+                    restore = null;
+                if (move != null && !move.MoveNext())
+                {
+                    move = null;
+                    SetMotionConstraints(true, true);
+                }
+                if (restore != null || move != null)
+                    yield return YieldCache.WaitForFixedUpdate;
+            }
+
+            while (IsAirborne)
+                yield return YieldCache.WaitForFixedUpdate;
 
             SetIdleState();
             CompleteCurrentCoroutine();
@@ -187,22 +218,24 @@ namespace Commar.CubicLand.Cube
 
         private IEnumerator MoveInAirCoroutine(Direction direction)
         {
-            float gravity = Physics.gravity.y;
-
             MoveState = GolemMoveState.Moving;
 
             SetMotionConstraints(false, true);
-
-            float baseVelocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, MOVE_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
-            float baseDuration = baseVelocity / Mathf.Abs(gravity) * CubeConfig.GolemJumpMoveTimeMultiplier;
-            float velocityRatio = Mathf.Max(1f, _golemObject.Rigidbody.linearVelocity.y / baseVelocity);
-            float duration = baseDuration * Mathf.Pow(velocityRatio, CubeConfig.GolemJumpMoveTimeExponent);
-            duration = Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
-
-            yield return _motionMotor.Move(direction, duration);
+            yield return _motionMotor.Move(direction, CalculateAirMoveDuration());
 
             SetIdleState();
             CompleteCurrentCoroutine();
+        }
+
+        /// <summary>최소 점프 높이의 도약 속도를 기준으로 현재 상승 속도에 맞춰 한 칸 이동 시간(초)을 계산함.</summary>
+        private float CalculateAirMoveDuration()
+        {
+            float gravity = Physics.gravity.y;
+            float baseVelocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.GOLEM_MIN_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
+            float baseDuration = baseVelocity / Mathf.Abs(gravity) * CubeConfig.GolemJumpMoveTimeMultiplier;
+            float velocityRatio = Mathf.Max(1f, _golemObject.Rigidbody.linearVelocity.y / baseVelocity);
+            float duration = baseDuration * Mathf.Pow(velocityRatio, CubeConfig.GolemJumpMoveTimeExponent);
+            return Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
         }
 
         /// <summary>
@@ -233,14 +266,22 @@ namespace Commar.CubicLand.Cube
             CompleteCurrentCoroutine();
         }
 
+        private bool ReleaseJumpForce()
+        {
+            if (!_motionMotor.ReleaseJumpForce())
+                return false;
+
+            _groundSensor.NotifyAirborne();
+            return true;
+        }
+
         private IEnumerator ReleaseJumpCoroutine()
         {
             _isChargeReleasing = true;
 
             SetMotionConstraints(true, true);
 
-            if (_motionMotor.ReleaseJumpForce())
-                _groundSensor.NotifyAirborne();
+            ReleaseJumpForce();
 
             yield return _motionMotor.RestoreScale();
 
@@ -250,17 +291,21 @@ namespace Commar.CubicLand.Cube
             _isChargeReleasing = false;
         }
 
-        private IEnumerator HandleKnockback(bool wasCharging)
+        /// <summary>
+        /// 첫 물리 스텝 후 남은 차지량과 스케일을 각각 확인함. 연속 피격으로 복구가 중단돼도
+        /// 이미 방출한 힘은 다시 적용하지 않고, 남은 스케일 복구 시간만 넉백 대기에서 차감함.
+        /// </summary>
+        private IEnumerator HandleKnockback()
         {
             yield return YieldCache.WaitForFixedUpdate;
 
             float waitTime = CubeUtil.CalculateKnockbackTime(_golemObject.Rigidbody.linearVelocity);
 
-            if (wasCharging)
-            {
-                if (_motionMotor.ReleaseJumpForce())
-                    _groundSensor.NotifyAirborne();
+            if (_motionMotor.HasJumpCharge)
+                ReleaseJumpForce();
 
+            if (_motionMotor.NeedsScaleRestore)
+            {
                 float restoreStartTime = Time.time;
                 yield return _motionMotor.RestoreScale();
                 waitTime -= Time.time - restoreStartTime;

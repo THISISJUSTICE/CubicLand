@@ -6,6 +6,8 @@ namespace Commar.CubicLand.Cube
     {
         public static readonly Vector3Int CORE_POSITION = Vector3Int.zero;
         public const float CUBE_BASE_LENGTH = 1f;
+        public const float GOLEM_MIN_JUMP_HEIGHT = CUBE_BASE_LENGTH * 0.5f;
+        public const float GOLEM_JUMP_HEIGHT_PER_EXTRA_CUBE = CUBE_BASE_LENGTH;
 
         public static float OneCubeMass { get; private set; } = 10f;
         public static float MassRate { get; private set; } = 0.2f;

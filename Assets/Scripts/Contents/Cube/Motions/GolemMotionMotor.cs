@@ -66,6 +66,8 @@ namespace Commar.CubicLand.Cube
         public int GolemBack { get; private set; }
 
         public Quaternion ViewRotation { get; private set; }
+        public bool HasJumpCharge => _chargedHeight > 0f;
+        public bool NeedsScaleRestore => Transform.localScale != Vector3.one;
 
         private Transform Transform => _golemObject.Rigidbody.transform;
 
@@ -355,32 +357,6 @@ namespace Commar.CubicLand.Cube
             return Mathf.Clamp(Mathf.DeltaAngle(0f, angle), 0f, 90f);
         }
 
-        /// <summary>
-        /// 바닥에 붙었을 때만 정상 동작함
-        /// </summary>
-        public IEnumerator MoveWithJump(Direction direction, float duration, float jumpHeight)
-        {
-            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
-            Vector3 startPosition = _golemObject.Rigidbody.position;
-            Vector3 targetPosition = startPosition + moveDirection * CubeConfig.CUBE_BASE_LENGTH;
-            FixedStepTimer timer = new FixedStepTimer(duration);
-
-            while (!timer.IsCompleted)
-            {
-                float ratio = timer.Progress;
-                float heightRatio = ratio < 0.5f ? ratio * 2f : (1f - ratio) * 2f;
-
-                Vector3 position = Vector3.Lerp(startPosition, targetPosition, ratio);
-                position.y += jumpHeight * heightRatio;
-                _golemObject.Rigidbody.MovePosition(position);
-
-                yield return timer.Advance();
-            }
-
-            _golemObject.Rigidbody.ClearVelocity();
-            _golemObject.Rigidbody.position = CubeUtil.GetNormalizedPosition(targetPosition);
-        }
-
         public IEnumerator Move(Direction direction, float duration)
         {
             Rigidbody rigidbody = _golemObject.Rigidbody;
@@ -480,7 +456,11 @@ namespace Commar.CubicLand.Cube
             ViewRotation = _moveDirection.GetRotation();
         }
 
-        public IEnumerator ChargeJump(float timeRatio)
+        /// <summary>
+        /// 차지 진행률에 따라 높이와 스케일을 갱신함. 도중에 발사해도 높이 상한을 지키도록
+        /// 차지 시간과 스케일은 그대로 두고 매 스텝 저장하는 점프 높이만 제한함.
+        /// </summary>
+        public IEnumerator ChargeJump(float timeRatio, float? maxJumpHeight = null)
         {
             if (_chargedHeight > 0f)
                 yield break;
@@ -490,7 +470,7 @@ namespace Commar.CubicLand.Cube
             Vector3 scaleDirection = new Vector3[] { Vector3.right, Vector3.up, Vector3.forward }[index];
 
             float bottomDistance = (GetGolemLength(Direction3D.Down) + 0.5f) * CubeConfig.CUBE_BASE_LENGTH;
-            float maxHeight = CubeConfig.CUBE_BASE_LENGTH / 2f + (GolemHeight - 1) * CubeConfig.CUBE_BASE_LENGTH;
+            float maxHeight = CubeConfig.GOLEM_MIN_JUMP_HEIGHT + (GolemHeight - 1) * CubeConfig.GOLEM_JUMP_HEIGHT_PER_EXTRA_CUBE;
             Vector3 previousScale = Transform.localScale;
 
             float duration = GolemHeight * CubeConfig.GolemJumpChargeTime * timeRatio;
@@ -499,10 +479,20 @@ namespace Commar.CubicLand.Cube
             while (!timer.IsCompleted)
             {
                 float ratio = timer.Progress;
+                float chargedHeight = maxHeight * ratio;
 
                 Transform.localScale = Vector3.one - scaleDirection * ratio / 2f;
                 Transform.position += (Transform.localScale[index] - previousScale[index]) * bottomDistance * Vector3.up;
-                _chargedHeight = Mathf.Max(maxHeight * ratio, CubeConfig.CUBE_BASE_LENGTH / 2f);
+                _chargedHeight = Mathf.Max(chargedHeight, CubeConfig.GOLEM_MIN_JUMP_HEIGHT);
+
+                if (maxJumpHeight.HasValue)
+                {
+                    if (chargedHeight >= maxJumpHeight.Value)
+                    {
+                        _chargedHeight = maxJumpHeight.Value;
+                        break;
+                    }
+                }
 
                 previousScale = Transform.localScale;
 
@@ -512,7 +502,7 @@ namespace Commar.CubicLand.Cube
 
         public IEnumerator RestoreScale()
         {
-            if (Transform.localScale == Vector3.one)
+            if (!NeedsScaleRestore)
                 yield break;
 
             Vector3 startScale = Transform.localScale;
