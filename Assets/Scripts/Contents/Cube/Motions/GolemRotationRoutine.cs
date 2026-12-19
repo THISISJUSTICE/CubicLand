@@ -39,7 +39,6 @@ namespace Commar.CubicLand.Cube
             _rotationAcceleration.Begin(GolemRotationType.Roll, direction, Time.fixedTimeAsDouble);
             float baseSpeed = 1f / CalculateMoveTime();
 
-            _golemObject.SetAttackMode(true);
             yield return _motionMotor.MoveWithGroundedRoll(direction, GetRollSpeed, OnRotationStep);
             _rotationAcceleration.End(Time.fixedTimeAsDouble);
 
@@ -64,7 +63,6 @@ namespace Commar.CubicLand.Cube
 
             _golemObject.Rigidbody.useGravity = true;
             SetMotionConstraints(true, false);
-            _golemObject.SetAttackMode(true);
 
             yield return _motionMotor.Tumble(direction, GetAirSpeed, OnRotationStep,
                 () => !IsAirborne, trajectory => landingTrajectory = trajectory);
@@ -115,7 +113,6 @@ namespace Commar.CubicLand.Cube
             float baseSpeed = 1f / moveTime;
             float groundSpeed = 1f / groundDuration;
 
-            _golemObject.SetAttackMode(true);
             yield return _motionMotor.Rotate(direction, GetRotationSpeed, OnRotationStep);
 
             _rotationAcceleration.End(Time.fixedTimeAsDouble);
