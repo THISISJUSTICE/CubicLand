@@ -16,11 +16,27 @@ namespace Commar.CubicLand.Cube
                 ((float)statusValue.HP / statusValue.MaxHP * statusValue.Armor * CubeConfig.MassRate + 1f);
         }
 
+        /// <summary>
+        /// 기준 평지에서 매 물리 스텝마다 감속한 뒤 이동하는 거리를 합산해 필요한 초기 충격량을 역산함.
+        /// 정지 전까지 n스텝으로 이동 가능한 최대 거리는 감속도 * 스텝 시간² * n(n+1)/2임.
+        /// 이 거리로 구한 이동 스텝 수와 시간 제한 중 짧은 쪽에 맞춰 평균 속력 손실을 보상함.
+        /// </summary>
         public static float CalculateKnockbackImpulse(float mass, float distance)
         {
-            float speedByDeceleration = Mathf.Sqrt(distance * CubeConfig.KnockbackDeceleration);
-            float speedByTimeLimit = distance / CubeConfig.MaxKnockbackTime;
-            float initialSpeed = Mathf.Max(speedByDeceleration, speedByTimeLimit);
+            if (distance <= 0f)
+                return 0f;
+
+            float step = Time.fixedDeltaTime;
+            float speedLoss = CubeConfig.KnockbackGroundDeceleration * step;
+            // 대기 시간 계산 전에 이미 진행한 첫 물리 스텝도 이동 거리에 포함함.
+            int steps = 1 + Mathf.RoundToInt(CubeConfig.MaxKnockbackTime / step);
+            if (speedLoss > 0f)
+            {
+                int stopSteps = Mathf.CeilToInt(Mathf.Sqrt(0.25f + 2f * distance / (speedLoss * step)) - 0.5f);
+                steps = Mathf.Min(steps, stopSteps);
+            }
+
+            float initialSpeed = distance / (steps * step) + speedLoss * (steps + 1) * 0.5f;
 
             return mass * initialSpeed;
         }
@@ -30,23 +46,13 @@ namespace Commar.CubicLand.Cube
             float minImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MinKnockbackDistance);
             float maxImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MaxKnockbackDistance);
 
-            Vector2 horizontalImpulse = Utils.ConvertXZVector2(impulse);
-            float magnitude = horizontalImpulse.magnitude;
-
-            if (magnitude < minImpulse)
+            for (int i = 0; i < 3; i++)
             {
-                impulse.x = 0f;
-                impulse.z = 0f;
-            }
-            else if (magnitude > maxImpulse)
-            {
-                horizontalImpulse = horizontalImpulse.normalized * maxImpulse;
-                impulse.x = horizontalImpulse.x;
-                impulse.z = horizontalImpulse.y;
+                if (Mathf.Abs(impulse[i]) >= minImpulse)
+                    return Vector3.ClampMagnitude(impulse, maxImpulse);
             }
 
-            impulse.y = Mathf.Min(impulse.y, CubeConfig.MaxKnockbackDistance);
-            return impulse;
+            return Vector3.zero;
         }
 
         public static float CalculateKnockbackTime(Vector3 linearVelocity)
