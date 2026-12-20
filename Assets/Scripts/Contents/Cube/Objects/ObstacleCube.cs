@@ -15,11 +15,17 @@ namespace Commar.CubicLand.Cube
         {
             Cube = GetComponent<CubeObject>();
             _rigidbody = GetComponent<Rigidbody>();
+            Cube.onMassChanged += UpdateMass;
         }
 
         private void OnEnable()
         {
             SetMotionConstraints(true, true);
+        }
+
+        private void OnDestroy()
+        {
+            Cube.onMassChanged -= UpdateMass;
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -76,6 +82,11 @@ namespace Commar.CubicLand.Cube
         {
             _rigidbody.FreezePositionXZ(isFreezePosition);
             _rigidbody.FreezeRotation(isFreezeRotation);
+        }
+
+        private void UpdateMass()
+        {
+            _rigidbody.mass = Cube.Mass;
         }
     }
 }

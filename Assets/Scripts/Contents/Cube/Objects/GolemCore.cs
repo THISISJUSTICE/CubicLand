@@ -59,13 +59,7 @@ namespace Commar.CubicLand.Cube
 
         private void OnDisable()
         {
-            foreach (GolemCubeHandle handle in _cubes.Values)
-            {
-                if (handle.IsValid)
-                    handle.cube.onCubeDestroyed -= OnParentCubeDestroyed;
-            }
-
-            _cubes.Clear();
+            ClearCubes();
 
             if (_golemData != null)
             {
@@ -74,6 +68,11 @@ namespace Commar.CubicLand.Cube
             }
 
             _golemData = null;
+        }
+
+        private void OnDestroy()
+        {
+            onReleased = null;
         }
 
         private void FixedUpdate()
@@ -102,7 +101,6 @@ namespace Commar.CubicLand.Cube
 
             foreach (ContactPoint contact in collision.contacts)
                 _cubeCollisionResolver.OnCollision(contact.thisCollider.gameObject, _motionAdjuster, collision, true);
-            UpdateGolemMass();
         }
 
         internal void Initialize(ICubeCollisionResolver cubeCollisionResolver, IOrphanedCubeHandler orphanedCubeHandler, ICubeFactory cubeFactory, ICubeMotionAdjuster motionAdjuster, IGolemMotionController motionController)
@@ -126,7 +124,7 @@ namespace Commar.CubicLand.Cube
             golemData.onCubeChanged += OnCubeChanged;
             golemData.onCubeCreated += OnCubeCreated;
 
-            _cubes.Clear();
+            ClearCubes();
 
             foreach (GolemCubeHandle handle in handles)
             {
@@ -134,7 +132,7 @@ namespace Commar.CubicLand.Cube
                     continue;
 
                 _cubes.Add(handle.data.shapePoisition, handle);
-                handle.cube.onCubeDestroyed += OnParentCubeDestroyed;
+                SubscribeCube(handle.cube);
             }
 
             _golemData.SetAttackMode(false);
@@ -204,7 +202,7 @@ namespace Commar.CubicLand.Cube
         private void OnParentCubeDestroyed(CubeObject cube)
         {
             GolemCubeHandle handle = new GolemCubeHandle(cube);
-            cube.onCubeDestroyed -= OnParentCubeDestroyed;
+            UnsubscribeCube(cube);
 
             if (!handle.IsValid)
                 return;
@@ -218,9 +216,9 @@ namespace Commar.CubicLand.Cube
                 if (!_cubes.TryGetValue(child.shapePoisition, out GolemCubeHandle childHandle))
                     continue;
 
+                UnsubscribeCube(childHandle.cube);
                 _orphanedCubeHandler?.HandleOrphanedCube(childHandle.cube);
                 _cubeFactory.DestoryCube(childHandle.cube);
-                childHandle.cube.onCubeDestroyed -= OnParentCubeDestroyed;
                 _cubes.Remove(child.shapePoisition);
                 childHandle.data.StatusValue.ApplyDamage(childHandle.data.StatusValue.MaxHP);
                 childHandle.data.IsBreaked = true;
@@ -263,7 +261,7 @@ namespace Commar.CubicLand.Cube
             AttachCube(parentHandle, handle);
 
             _cubes.Add(position, handle);
-            handle.cube.onCubeDestroyed += OnParentCubeDestroyed;
+            SubscribeCube(handle.cube);
 
             UpdateGolemMass();
         }
@@ -276,6 +274,28 @@ namespace Commar.CubicLand.Cube
                 mass += handle.cube.Mass;
             }
             _rigidbody.mass = mass;
+        }
+
+        private void ClearCubes()
+        {
+            foreach (GolemCubeHandle handle in _cubes.Values)
+            {
+                if (handle.IsValid)
+                    UnsubscribeCube(handle.cube);
+            }
+            _cubes.Clear();
+        }
+
+        private void SubscribeCube(CubeObject cube)
+        {
+            cube.onCubeDestroyed += OnParentCubeDestroyed;
+            cube.onMassChanged += UpdateGolemMass;
+        }
+
+        private void UnsubscribeCube(CubeObject cube)
+        {
+            cube.onCubeDestroyed -= OnParentCubeDestroyed;
+            cube.onMassChanged -= UpdateGolemMass;
         }
     }
 }
