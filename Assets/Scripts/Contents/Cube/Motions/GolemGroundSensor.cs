@@ -65,6 +65,11 @@ namespace Commar.CubicLand.Cube
             return _groundDistanceProbe.GetGroundDistance(out distance);
         }
 
+        public float GetSupportYOffset(float offset, float previousScaleRatio)
+        {
+            return _groundDistanceProbe.GetSupportYOffset(offset, previousScaleRatio);
+        }
+
         /// <summary>
         /// 마지막 착지의 수직 충격량과 경과 시간(초)을 한 번만 반환함.
         /// 발판을 벗어난 뒤 조회한 기록도 폐기하여 이후 착지에 사용되지 않게 함.

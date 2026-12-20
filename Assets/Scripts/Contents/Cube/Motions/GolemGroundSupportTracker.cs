@@ -17,8 +17,6 @@ namespace Commar.CubicLand.Cube
             }
         }
 
-        private const float MINIMUM_GROUND_NORMAL_DOT = 0.5f;
-
         private readonly IGolemObject _golemObject;
         private readonly Component _context;
 
@@ -123,7 +121,7 @@ namespace Commar.CubicLand.Cube
                 }
 
                 float groundNormalDot = Vector3.Dot(contact.normal, Vector3.up);
-                if (groundNormalDot < MINIMUM_GROUND_NORMAL_DOT)
+                if (groundNormalDot < CubeConfig.MINIMUM_GROUND_NORMAL_DOT)
                     continue;
 
                 SupportContact supportContact = _supportContacts[supportContactIndex];

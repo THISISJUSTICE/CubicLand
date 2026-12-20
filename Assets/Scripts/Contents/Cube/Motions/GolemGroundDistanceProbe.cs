@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,7 +15,9 @@ namespace Commar.CubicLand.Cube
         private readonly Component _context;
 
         private readonly List<GolemCubeData> _visibleCubes = new List<GolemCubeData>();
-        private readonly RaycastHit[] _hits = new RaycastHit[BOX_CAST_HIT_BUFFER_SIZE];
+        private RaycastHit[] _hits = new RaycastHit[BOX_CAST_HIT_BUFFER_SIZE];
+        private readonly Collider[] _overlaps = new Collider[BOX_CAST_HIT_BUFFER_SIZE];
+        private readonly List<BoxCollider> _partColliders = new List<BoxCollider>();
 
         private bool _loggedMissingCollider;
         private bool _isLoggedCastOverflow;
@@ -96,9 +99,99 @@ namespace Commar.CubicLand.Cube
             return foundGround;
         }
 
+        /// <summary>
+        /// 축소 직후부터 예정된 Y 이동까지의 영역에 하강을 제한할 물체가 있을 때만 파츠별로 검사함.
+        /// 물리 동기화 전이므로 새 스케일의 월드 범위는 각 박스의 세 반축을 투영해 구함.
+        /// </summary>
+        public float GetSupportYOffset(float offset, float previousScaleRatio)
+        {
+            _partColliders.Clear();
+
+            Rigidbody rigidbody = _golemObject.Rigidbody;
+            Bounds bounds = default;
+
+            foreach (GolemCubeData cube in _golemObject.StructureData.CubeDatas.Values)
+            {
+                if (cube.IsBreaked)
+                    continue;
+
+                BoxCollider box = _golemObject.FindCube(cube.shapePoisition)?.Collider as BoxCollider;
+                if (!IsUsableSelfCollider(box, rigidbody))
+                    continue;
+
+                Matrix4x4 matrix = box.transform.localToWorldMatrix;
+                Vector3 size = box.size;
+                Vector3 worldSize = matrix.MultiplyVector(Vector3.right * size.x).Abs()
+                    + matrix.MultiplyVector(Vector3.up * size.y).Abs()
+                    + matrix.MultiplyVector(Vector3.forward * size.z).Abs();
+                Bounds part = new Bounds(matrix.MultiplyPoint3x4(box.center), worldSize);
+
+                if (_partColliders.Count == 0)
+                    bounds = part;
+                else
+                    bounds.Encapsulate(part);
+
+                _partColliders.Add(box);
+            }
+
+            if (_partColliders.Count == 0)
+                return offset;
+
+            bounds.Encapsulate(bounds.min + Vector3.up * offset);
+
+            int count = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents, _overlaps,
+                Quaternion.identity, GROUND_LAYER_MASK, QueryTriggerInteraction.Ignore);
+            bool needsCast = count == _overlaps.Length;
+
+            for (int i = 0; i < count && !needsCast; i++)
+            {
+                Collider candidate = _overlaps[i];
+                // 전체 상단이 목표 최하단 이하인 바닥은 어느 파츠의 하강도 제한하지 않음.
+                needsCast = IsValidGroundHit(candidate, rigidbody) && candidate.bounds.max.y > bounds.min.y + 0.0001f;
+            }
+
+            if (!needsCast)
+                return offset;
+
+            float result = offset;
+            float pivotY = rigidbody.transform.position.y;
+
+            foreach (BoxCollider box in _partColliders)
+            {
+                if (!TryGetFaceCastShape(box, out Vector3 center, out Vector3 halfExtents,
+                    out Quaternion orientation, out float lift, previousScaleRatio, pivotY))
+                    continue;
+
+                int hits;
+                while (true)
+                {
+                    hits = Physics.BoxCastNonAlloc(center, halfExtents, Vector3.down, _hits,
+                        orientation, lift - offset, GROUND_LAYER_MASK, QueryTriggerInteraction.Ignore);
+                    if (hits < _hits.Length)
+                        break;
+                    Array.Resize(ref _hits, _hits.Length * 2);
+                }
+
+                for (int i = 0; i < hits; i++)
+                {
+                    RaycastHit hit = _hits[i];
+                    // 시작부터 겹친 벽은 실제 윗면이 아닌 캐스트 반대 방향 법선을 반환할 수 있음.
+                    if (!(hit.distance > 0f) || hit.normal.y < CubeConfig.MINIMUM_GROUND_NORMAL_DOT
+                        || !IsValidGroundHit(hit.collider, rigidbody))
+                        continue;
+
+                    // 각 하단 기준 변위 중 가장 큰 값이 모든 지지면을 통과하지 않는 최소 높이임.
+                    result = Mathf.Max(result, lift - hit.distance);
+                }
+            }
+
+            return result;
+        }
+
         public void Clear()
         {
             _visibleCubes.Clear();
+            _partColliders.Clear();
         }
 
         private bool IsUsableSelfCollider(BoxCollider collider, Rigidbody rigidbody)
@@ -117,7 +210,7 @@ namespace Commar.CubicLand.Cube
         }
 
         private bool TryGetFaceCastShape(BoxCollider collider, out Vector3 center, out Vector3 halfExtents,
-            out Quaternion orientation, out float distanceOffset)
+            out Quaternion orientation, out float distanceOffset, float? previousScaleRatio = null, float pivotY = 0f)
         {
             Transform colliderTransform = collider.transform;
             orientation = colliderTransform.rotation;
@@ -146,8 +239,21 @@ namespace Commar.CubicLand.Cube
 
             halfExtents = boxHalfExtents;
             halfExtents[faceAxis] = castHalfThickness;
-            center = colliderTransform.position + faceNormal * (faceExtent + castHalfThickness + separation);
-            distanceOffset = Mathf.Max(0f, Vector3.Dot(faceNormal, Vector3.down)) * (castHalfThickness * 2f + separation);
+            if (previousScaleRatio.HasValue)
+            {
+                // 스케일 변경 전후의 하단 중 높은 쪽을 기준으로 캐스트를 시작해, 형상 변경 중 통과한 지지면도 검사함.
+                // 검사 폭을 조금 줄여 파츠 모서리에만 닿는 옆면이 검출되는 것을 줄임.
+                Vector3 bottom = colliderTransform.TransformPoint(collider.center) + faceNormal * faceExtent;
+                distanceOffset = Mathf.Max(0f, (bottom.y - pivotY) * (previousScaleRatio.Value - 1f)) + separation;
+                center = bottom - faceNormal * castHalfThickness + Vector3.up * distanceOffset;
+                halfExtents *= 0.9999f;
+                halfExtents[faceAxis] = castHalfThickness;
+            }
+            else
+            {
+                center = colliderTransform.position + faceNormal * (faceExtent + castHalfThickness + separation);
+                distanceOffset = Mathf.Max(0f, Vector3.Dot(faceNormal, Vector3.down)) * (castHalfThickness * 2f + separation);
+            }
 
             return IsFinite(center) && IsFinite(halfExtents)
                 && halfExtents.x > 0f && halfExtents.y > 0f && halfExtents.z > 0f;

@@ -460,9 +460,9 @@ namespace Commar.CubicLand.Cube
         /// 차지 진행률에 따라 높이와 스케일을 갱신함. 도중에 발사해도 높이 상한을 지키도록
         /// 차지 시간과 스케일은 그대로 두고 매 스텝 저장하는 점프 높이만 제한함.
         /// </summary>
-        public IEnumerator ChargeJump(float timeRatio, float? maxJumpHeight = null)
+        public IEnumerator ChargeJump(float timeRatio, Func<float, float, float> chargeOffsetCallback, float? maxJumpHeight = null)
         {
-            if (_chargedHeight > 0f)
+            if (_chargedHeight > 0f || chargeOffsetCallback == null)
                 yield break;
 
             Utils.GetClosestAxisVector(Transform.GetDirections(), Vector3.up, out int index);
@@ -482,7 +482,9 @@ namespace Commar.CubicLand.Cube
                 float chargedHeight = maxHeight * ratio;
 
                 Transform.localScale = Vector3.one - scaleDirection * ratio / 2f;
-                Transform.position += (Transform.localScale[index] - previousScale[index]) * bottomDistance * Vector3.up;
+                float scale = Transform.localScale[index];
+                float offset = (scale - previousScale[index]) * bottomDistance;
+                Transform.position += chargeOffsetCallback.Invoke(offset, previousScale[index] / scale) * Vector3.up;
                 _chargedHeight = Mathf.Max(chargedHeight, CubeConfig.GOLEM_MIN_JUMP_HEIGHT);
 
                 if (maxJumpHeight.HasValue)

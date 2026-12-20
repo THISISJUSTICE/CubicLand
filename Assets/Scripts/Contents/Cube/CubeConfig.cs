@@ -9,6 +9,8 @@ namespace Commar.CubicLand.Cube
         public const float GOLEM_MIN_JUMP_HEIGHT = CUBE_BASE_LENGTH * 0.5f;
         public const float GOLEM_JUMP_HEIGHT_PER_EXTRA_CUBE = CUBE_BASE_LENGTH;
 
+        public const float MINIMUM_GROUND_NORMAL_DOT = 0.5f;
+
         public static float OneCubeMass { get; private set; } = 10f;
         public static float MassRate { get; private set; } = 0.2f;
 

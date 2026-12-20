@@ -167,7 +167,8 @@ namespace Commar.CubicLand.Cube
         {
             MoveState = GolemMoveState.Moving;
             SetMotionConstraints(true, true);
-            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio(), maxJumpHeight: CubeConfig.GOLEM_MIN_JUMP_HEIGHT);
+            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio(), _groundSensor.GetSupportYOffset,
+                maxJumpHeight: CubeConfig.GOLEM_MIN_JUMP_HEIGHT);
 
             bool isLaunched = ReleaseJumpForce();
             IEnumerator restore = _motionMotor.RestoreScale();
@@ -262,7 +263,7 @@ namespace Commar.CubicLand.Cube
         {
             MoveState = GolemMoveState.Charging;
             SetMotionConstraints(true, true);
-            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio());
+            yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio(), _groundSensor.GetSupportYOffset);
             CompleteCurrentCoroutine();
         }
 
@@ -373,6 +374,7 @@ namespace Commar.CubicLand.Cube
                 _golemObject.StopCoroutine(_coroutine);
 
             _coroutine = null;
+            _isChargeReleasing = false;
         }
 
         private void StartCoroutine(IEnumerator coroutine, bool isRotation = false)
