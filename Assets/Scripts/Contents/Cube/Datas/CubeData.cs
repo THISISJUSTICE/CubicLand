@@ -90,16 +90,11 @@ namespace Commar.CubicLand.Cube
                 Mathf.Clamp01(impulse.magnitude / CubeConfig.DamageScalingFactor));
 
             // 물리 충격량에 따른 추가 데미지 반영
-            // 기본 데미지의 2배를 넘지 못하도록 제한
-            damage += Mathf.Min(rawDamage * 2f,
+            damage += Mathf.Min(rawDamage * CubeConfig.MaxAdditionalImpulseDamageMultiplier,
                 impulse.magnitude / selfMass * CubeConfig.AdditionalDamageImpulseDivisor);
 
             // 방어 스텟에 따른 데미지 감소
             damage *= Mathf.Exp(-StatusValue.Armor / CubeConfig.ArmorExponentialScale);
-
-            // 최소 데미지 제한
-            // TODO: 최소 데미지 제한을 0으로 해도 문제 없는지 확인 필요
-            damage = Mathf.Max(damage, 1f);
 
             // 데미지 반영
             StatusValue.ApplyDamage(Mathf.RoundToInt(damage));

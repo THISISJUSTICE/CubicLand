@@ -15,6 +15,7 @@ namespace Commar.CubicLand.Cube
         public static float MassRate { get; private set; } = 0.2f;
 
         public static float DamageScalingFactor { get; private set; } = 6f;
+        public static float MaxAdditionalImpulseDamageMultiplier { get; private set; } = 1f;
         public static float AdditionalDamageImpulseDivisor { get; private set; } = 0.3f;
         public static float ArmorExponentialScale { get; private set; } = 50f;
 
