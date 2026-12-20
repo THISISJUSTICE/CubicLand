@@ -13,6 +13,7 @@ namespace Commar.CubicLand.Cube
             Tumble
         }
 
+        private readonly CubeContactTracker _contacts = new CubeContactTracker();
         private readonly IGolemObject _golemObject;
         private readonly IGroundSensor _groundSensor;
         private readonly GolemMotionMotor _motionMotor;
@@ -43,6 +44,7 @@ namespace Commar.CubicLand.Cube
 
         public void OnEnable()
         {
+            _contacts.Clear();
             _rotationAcceleration.Reset();
             _coroutine = null;
             _hasMovedJumping = false;
@@ -108,6 +110,21 @@ namespace Commar.CubicLand.Cube
             StopCurrentCoroutine();
             StartCoroutine(ReleaseJumpCoroutine());
             return true;
+        }
+
+        bool ICubeMotionAdjuster.RegisterContact(Collider other)
+        {
+            return _contacts.Register(other);
+        }
+
+        void ICubeMotionAdjuster.UnregisterContact(Collider other) => _contacts.Unregister(other);
+
+        void ICubeMotionAdjuster.ClearContacts() => _contacts.Clear();
+
+        public void ReceiveContactImpulse(GameObject source, Vector3 impulse)
+        {
+            if (_contacts.IsTouching(source))
+                ApplyKnockback(impulse);
         }
 
         public void ApplyKnockback(Vector3 impulse)

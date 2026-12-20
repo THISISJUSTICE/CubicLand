@@ -4,19 +4,19 @@ namespace Commar.CubicLand.Cube
 {
     public class GolemCoreFactory : ObjectCubeFactory
     {
-        private ICubeCollisionResolver _cubeCollisionResolver;
+        private ICubeCollisionHandler _cubeCollisionHandler;
         private IOrphanedCubeHandler _orphanedCubeHandler;
         private ICubeFactory _cubeFactory;
 
         protected override string LoadKey => "GolemCore";
         protected override bool AutoReleaseOnDestroyed => false;
 
-        public GolemCoreFactory(ICubeCollisionResolver cubeCollisionResolver, IOrphanedCubeHandler orphanedCubeHandler,
+        public GolemCoreFactory(ICubeCollisionHandler cubeCollisionHandler, IOrphanedCubeHandler orphanedCubeHandler,
             [Key(CubeFactoryKey.Object)] ICubeFactory cubeFactory,
             IObjectPool objectPool, IAsyncAssetLoader assetLoader, ICubeSpawnEffect spawnEffect)
             : base(objectPool, assetLoader, spawnEffect)
         {
-            _cubeCollisionResolver = cubeCollisionResolver;
+            _cubeCollisionHandler = cubeCollisionHandler;
             _orphanedCubeHandler = orphanedCubeHandler;
             _cubeFactory = cubeFactory;
         }
@@ -30,7 +30,7 @@ namespace Commar.CubicLand.Cube
             GolemMotionController motionController = new GolemMotionController(core, groundSensor);
 
             groundSensor.Initialize(motionController.GeometryProvider);
-            core.Initialize(_cubeCollisionResolver, _orphanedCubeHandler, _cubeFactory, motionController, motionController);
+            core.Initialize(_cubeCollisionHandler, _orphanedCubeHandler, _cubeFactory, motionController, motionController);
             core.onReleased += DestoryCube;
         }
     }

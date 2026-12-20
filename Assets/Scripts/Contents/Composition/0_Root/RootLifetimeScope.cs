@@ -45,7 +45,7 @@ namespace Commar.CubicLand.Composition
 
         private void RegisterCube(IContainerBuilder builder)
         {
-            builder.Register<CubeCollisionResolver>(Lifetime.Singleton)
+            builder.Register<CubeCollisionHandler>(Lifetime.Singleton)
                 .AsImplementedInterfaces();
             builder.Register<EmptyCubeSpawnEffect>(Lifetime.Singleton)
                 .AsImplementedInterfaces();

@@ -2,22 +2,22 @@ namespace Commar.CubicLand.Cube
 {
     public class ObstacleCubeFactory : ObjectCubeFactory
     {
-        private readonly ICubeCollisionResolver _cubeCollisionResolver;
+        private readonly ICubeCollisionHandler _cubeCollisionHandler;
 
         protected override string LoadKey => "ObstacleCube";
 
         public ObstacleCubeFactory(IObjectPool objectPool, IAsyncAssetLoader assetLoader, ICubeSpawnEffect spawnEffect,
-            ICubeCollisionResolver cubeCollisionResolver, int prewarmCount)
+            ICubeCollisionHandler cubeCollisionHandler, int prewarmCount)
             : base(objectPool, assetLoader, spawnEffect, prewarmCount)
         {
-            _cubeCollisionResolver = cubeCollisionResolver;
+            _cubeCollisionHandler = cubeCollisionHandler;
         }
 
         protected override void OnCubeInitialized(CubeObject cube)
         {
             base.OnCubeInitialized(cube);
 
-            cube.GetComponent<ObstacleCube>().Initialize(_cubeCollisionResolver);
+            cube.GetComponent<ObstacleCube>().Initialize(_cubeCollisionHandler);
         }
     }
 }

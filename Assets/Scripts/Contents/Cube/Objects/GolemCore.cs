@@ -8,7 +8,7 @@ namespace Commar.CubicLand.Cube
     [RequireComponent(typeof(CubeObject), typeof(Rigidbody))]
     public class GolemCore : MonoBehaviour, IGolemObject
     {
-        private ICubeCollisionResolver _cubeCollisionResolver;
+        private ICubeCollisionHandler _cubeCollisionHandler;
         private IOrphanedCubeHandler _orphanedCubeHandler;
         private ICubeFactory _cubeFactory;
         private ICubeMotionAdjuster _motionAdjuster;
@@ -59,6 +59,7 @@ namespace Commar.CubicLand.Cube
 
         private void OnDisable()
         {
+            _motionAdjuster?.ClearContacts();
             ClearCubes();
 
             if (_golemData != null)
@@ -96,16 +97,17 @@ namespace Commar.CubicLand.Cube
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (collision == null)
-                return;
-
-            foreach (ContactPoint contact in collision.contacts)
-                _cubeCollisionResolver.OnCollision(contact.thisCollider.gameObject, _motionAdjuster, collision, true);
+            _cubeCollisionHandler.HandleCollisionEnter(gameObject, _motionAdjuster, collision, true);
         }
 
-        internal void Initialize(ICubeCollisionResolver cubeCollisionResolver, IOrphanedCubeHandler orphanedCubeHandler, ICubeFactory cubeFactory, ICubeMotionAdjuster motionAdjuster, IGolemMotionController motionController)
+        private void OnCollisionExit(Collision collision)
         {
-            _cubeCollisionResolver = cubeCollisionResolver;
+            _cubeCollisionHandler?.HandleCollisionExit(_motionAdjuster, collision.collider);
+        }
+
+        internal void Initialize(ICubeCollisionHandler cubeCollisionHandler, IOrphanedCubeHandler orphanedCubeHandler, ICubeFactory cubeFactory, ICubeMotionAdjuster motionAdjuster, IGolemMotionController motionController)
+        {
+            _cubeCollisionHandler = cubeCollisionHandler;
             _orphanedCubeHandler = orphanedCubeHandler;
             _cubeFactory = cubeFactory;
             _motionAdjuster = motionAdjuster;

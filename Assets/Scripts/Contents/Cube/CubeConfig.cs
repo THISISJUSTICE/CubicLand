@@ -67,14 +67,14 @@ namespace Commar.CubicLand.Cube
             public const int INIT_MOVE_SPEED = 10;
             public const int ADD_MOVE_SPEED = 2;
 
-            public const int INIT_HP = 10;
+            public const int INIT_HP = 50;
             public const int ADD_HP = 5;
 
-            public const int INIT_ARMOR = 1;
-            public const int ADD_ARMOR = 1;
+            public const int INIT_ARMOR = 4;
+            public const int ADD_ARMOR = 2;
 
-            public const int INIT_ATTACK = 5;
-            public const int ADD_ATTACK = 1;
+            public const int INIT_ATTACK = 10;
+            public const int ADD_ATTACK = 2;
         }
     }
 }

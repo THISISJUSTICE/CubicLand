@@ -6,7 +6,8 @@ namespace Commar.CubicLand.Cube
     [RequireComponent(typeof(CubeObject), typeof(Rigidbody))]
     public class ObstacleCube : MonoBehaviour, ICubeMotionAdjuster
     {
-        private ICubeCollisionResolver _cubeCollisionResolver;
+        private readonly CubeContactTracker _contacts = new CubeContactTracker();
+        private ICubeCollisionHandler _cubeCollisionHandler;
         private Rigidbody _rigidbody;
 
         public CubeObject Cube { get; private set; }
@@ -23,6 +24,11 @@ namespace Commar.CubicLand.Cube
             SetMotionConstraints(true, true);
         }
 
+        private void OnDisable()
+        {
+            _contacts.Clear();
+        }
+
         private void OnDestroy()
         {
             Cube.onMassChanged -= UpdateMass;
@@ -30,15 +36,31 @@ namespace Commar.CubicLand.Cube
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (collision == null)
-                return;
-
-            _cubeCollisionResolver.OnCollision(gameObject, this, collision, false);
+            _cubeCollisionHandler.HandleCollisionEnter(gameObject, this, collision, false);
         }
 
-        internal void Initialize(ICubeCollisionResolver cubeCollisionResolver)
+        private void OnCollisionExit(Collision collision)
         {
-            _cubeCollisionResolver = cubeCollisionResolver;
+            _cubeCollisionHandler?.HandleCollisionExit(this, collision.collider);
+        }
+
+        internal void Initialize(ICubeCollisionHandler cubeCollisionHandler)
+        {
+            _cubeCollisionHandler = cubeCollisionHandler;
+        }
+
+        bool ICubeMotionAdjuster.RegisterContact(Collider other)
+        {
+            return _contacts.Register(other);
+        }
+        void ICubeMotionAdjuster.UnregisterContact(Collider other) => _contacts.Unregister(other);
+
+        void ICubeMotionAdjuster.ClearContacts() => _contacts.Clear();
+
+        public void ReceiveContactImpulse(GameObject source, Vector3 impulse)
+        {
+            if (_contacts.IsTouching(source))
+                ApplyKnockback(impulse);
         }
 
         public void ApplyKnockback(Vector3 impulse)
