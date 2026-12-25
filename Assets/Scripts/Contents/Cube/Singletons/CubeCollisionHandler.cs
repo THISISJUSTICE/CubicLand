@@ -127,8 +127,9 @@ namespace Commar.CubicLand.Cube
                 if (!IsCurrentCube(cubeObject, targetData))
                     return;
 
-                cubeObject.ApplyDamage(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
-                onDamageAppliedCallback?.Invoke();
+                int damage = cubeObject.ApplyDamage(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
+                if (damage >= 1)
+                    onDamageAppliedCallback?.Invoke();
             };
 
             (GameObject, GameObject) pair = MakePair(target, otherObject);
