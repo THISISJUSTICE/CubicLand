@@ -137,9 +137,8 @@ namespace Commar.CubicLand.Cube
 
             StopCurrentCoroutine();
             SetStunState();
-
-            _golemObject.Rigidbody.ClearVelocityKeepVertical();
             SetMotionConstraints(false, true);
+
             _golemObject.Rigidbody.AddForce(impulse, ForceMode.Impulse);
             if (impulse.y > 0f)
                 _groundSensor.NotifyAirborne();
