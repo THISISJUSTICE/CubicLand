@@ -127,7 +127,7 @@ namespace Commar.CubicLand.Cube
                 if (!IsCurrentCube(cubeObject, targetData))
                     return;
 
-                cubeObject.OnDamaged(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
+                cubeObject.ApplyDamage(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
                 onDamageAppliedCallback?.Invoke();
             };
 

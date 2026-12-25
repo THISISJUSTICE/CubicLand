@@ -44,7 +44,7 @@ namespace Commar.CubicLand.Cube
             UpdateCubeObject();
         }
 
-        public void OnDamaged(float selfMass, Vector3 impulse, CubeData collider, float extraDamage)
+        public void ApplyDamage(float selfMass, Vector3 impulse, CubeData collider, float extraDamage)
         {
             if (CubeData == null)
                 return;
