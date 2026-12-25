@@ -34,7 +34,6 @@ namespace Commar.CubicLand.Cube
         public static float KnockbackDeceleration { get; private set; } = 2f;
         public static float KnockbackGroundDeceleration { get; private set; } = 11.772f; // 기준 평지에서 실측한 수평 감속도(m/s²)
         public static float MaxKnockbackTime { get; private set; } = 0.5f;
-        public static float MaxKnockbackDistance { get; private set; } = CUBE_BASE_LENGTH * 5f;
         public static float MinKnockbackDistance { get; private set; } = CUBE_BASE_LENGTH * 0.7f;
 
         public static float GolemInitMoveTime { get; private set; } = 0.4f;

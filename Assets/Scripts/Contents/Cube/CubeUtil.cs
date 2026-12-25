@@ -44,12 +44,11 @@ namespace Commar.CubicLand.Cube
         public static Vector3 GetValidKnockbackImpulse(Vector3 impulse, float mass)
         {
             float minImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MinKnockbackDistance);
-            float maxImpulse = CalculateKnockbackImpulse(mass, CubeConfig.MaxKnockbackDistance);
 
             for (int i = 0; i < 3; i++)
             {
                 if (Mathf.Abs(impulse[i]) >= minImpulse)
-                    return Vector3.ClampMagnitude(impulse, maxImpulse);
+                    return impulse;
             }
 
             return Vector3.zero;

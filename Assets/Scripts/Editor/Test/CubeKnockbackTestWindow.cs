@@ -43,7 +43,7 @@ namespace Commar.CubicLand.Editor
 
             _distanceFactor = EditorGUILayout.Slider("Distance Factor", _distanceFactor, 0f, 1f);
 
-            float distance = Mathf.Lerp(CubeConfig.MinKnockbackDistance, CubeConfig.MaxKnockbackDistance, _distanceFactor);
+            float distance = Mathf.Lerp(CubeConfig.MinKnockbackDistance, CubeConfig.CUBE_BASE_LENGTH * 10f, _distanceFactor);
 
             if (!EditorApplication.isPlaying)
             {
