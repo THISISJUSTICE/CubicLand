@@ -22,7 +22,7 @@ namespace Commar.CubicLand.Cube
 
         /// <summary>
         /// 접촉은 콜백당 한 건만 등록하고 피해는 충돌한 파츠별로 예약함.
-        /// 첫 접촉의 합산 충격량은 유효한 피해 처리가 모두 끝난 뒤 갱신된 질량으로 한 번만 적용함.
+        /// 첫 접촉에서 피해가 발생하면 파츠별 추가 충격량 중 가장 큰 값만 원본 충격에 더해 본체에 한 번 적용함.
         /// </summary>
         public void HandleCollisionEnter(GameObject gameObject, ICubeMotionAdjuster motionAdjuster, Collision collision, bool isCompoundBody)
         {
@@ -45,7 +45,13 @@ namespace Commar.CubicLand.Cube
             CubeData knockbackData = knockbackCube.CubeData;
             CubeData collisionData = collisionCube != null ? collisionCube.CubeData : null;
             bool isDamageApplied = false;
-            Action onDamageAppliedCallback = () => isDamageApplied = true;
+            float additionalImpulse = 0f;
+
+            Action<float> onDamageAppliedCallback = bonusImpulse =>
+            {
+                isDamageApplied = true;
+                additionalImpulse += bonusImpulse;
+            };
             Action notifyHitCallback = null;
 
             if (isCompoundBody)
@@ -69,6 +75,9 @@ namespace Commar.CubicLand.Cube
 
                 if (motionAdjuster is MonoBehaviour actor && (actor == null || !actor.IsEnable()))
                     return;
+
+                if (additionalImpulse > 0f && impulse.sqrMagnitude > 0f)
+                    impulse += impulse.normalized * additionalImpulse;
 
                 motionAdjuster.ApplyKnockback(impulse);
             };
@@ -109,9 +118,10 @@ namespace Commar.CubicLand.Cube
 
         /// <summary>
         /// 피해는 실행 시점에 대상이 유효할 때만 적용하고, 넉백 이후에 실행할 충돌 알림을 반환함.
+        /// 실제 HP 감소 비율에 따른 추가 거리를 피격 직전 질량으로 환산하고, 피해가 있으면 추가 충격량이 0이어도 알림.
         /// </summary>
         private Action ScheduleDamage(CubeObject cubeObject, Collision collision, CubeData collisionData, Vector3 impulse,
-            Action onDamageAppliedCallback)
+            Action<float> onDamageAppliedCallback)
         {
             if (cubeObject == null)
                 return null;
@@ -127,9 +137,19 @@ namespace Commar.CubicLand.Cube
                 if (!IsCurrentCube(cubeObject, targetData))
                     return;
 
-                int damage = cubeObject.ApplyDamage(cubeObject.Mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
-                if (damage >= 1)
-                    onDamageAppliedCallback?.Invoke();
+                // 피해로 질량이 바뀌거나 파츠가 풀에 반환되기 전에 계산 기준을 저장함.
+                int maxHP = targetData.StatusValue.MaxHP;
+                float mass = cubeObject.Mass;
+                int damage = cubeObject.ApplyDamage(mass, impulse, collisionData, CalculateExtraDamage(cubeObject));
+                if (damage < 1)
+                    return;
+
+                float damageRatio = (float)damage / maxHP;
+                float bonusDistance = Mathf.InverseLerp(CubeConfig.MinBonusKnockbackDamageRatio, 1f, damageRatio)
+                    * CubeConfig.MaxBonusKnockbackDistance;
+                float bonusImpulse = bonusDistance > 0f ? CubeUtil.CalculateKnockbackImpulse(mass, bonusDistance) : 0f;
+
+                onDamageAppliedCallback?.Invoke(bonusImpulse);
             };
 
             (GameObject, GameObject) pair = MakePair(target, otherObject);
