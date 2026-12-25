@@ -344,12 +344,26 @@ namespace Commar.CubicLand.Cube
             CompleteCurrentCoroutine();
         }
 
+        /// <summary>
+        /// XZ 거리와 상대 회전각으로 계산한 시간 중 긴 쪽에 맞춰 함께 보정하되, 최대 정규화 시간을 넘기지 않음.
+        /// </summary>
         private IEnumerator NormalizePoseInternal()
         {
             SetStunState();
             SetMotionConstraints(false, false);
 
-            yield return CubeUtil.NormalizePoseCoroutine(_golemObject.Rigidbody);
+            Rigidbody rigidbody = _golemObject.Rigidbody;
+            Vector3 startPosition = rigidbody.position;
+            Quaternion startRotation = rigidbody.rotation;
+            Vector3 targetPosition = CubeUtil.GetNormalizedPosition(startPosition);
+            Quaternion targetRotation = CubeUtil.GetNormalizedRotation(startRotation);
+
+            float maxTime = CubeConfig.MaxCubeNomalizeTime;
+            float moveDuration = Vector3.Distance(startPosition, targetPosition) / CubeConfig.MaxCubeNomalizeDistance * maxTime;
+            float rotateDuration = Quaternion.Angle(startRotation, targetRotation) / CubeConfig.MaxCubeNormalizeAngle * maxTime;
+            float duration = Mathf.Min(Mathf.Max(moveDuration, rotateDuration), maxTime);
+
+            yield return _motionMotor.MoveToPose(targetPosition, targetRotation, _groundSensor.IsGrounded, duration);
 
             IsStun = false;
             SetIdleState();

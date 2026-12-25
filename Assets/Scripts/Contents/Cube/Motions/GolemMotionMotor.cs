@@ -504,6 +504,50 @@ namespace Commar.CubicLand.Cube
             Transform.localScale = Vector3.one;
         }
 
+        /// <summary>
+        /// 지정한 시간(초) 동안 XZ 이동과 회전에 같은 진행률을 적용해 같은 물리 스텝에 목표 자세에 도달함.
+        /// 접지 상태에서 기울기가 바뀔 때만 시작 자세의 최하단 높이를 유지하고, 그 외에는 수직 이동을 물리에 맡김.
+        /// </summary>
+        public IEnumerator MoveToPose(Vector3 targetPosition, Quaternion targetRotation, bool isGrounded, float duration)
+        {
+            Rigidbody rigidbody = _golemObject.Rigidbody;
+            Vector3 startPosition = rigidbody.position;
+            Quaternion startRotation = rigidbody.rotation;
+            targetPosition.y = startPosition.y;
+
+            bool shouldMove = startPosition != targetPosition;
+            bool shouldRotate = Quaternion.Angle(startRotation, targetRotation) > 0f;
+            if (!shouldMove && !shouldRotate)
+                yield break;
+
+            Quaternion delta = targetRotation * Quaternion.Inverse(startRotation);
+            bool adjustHeight = isGrounded && shouldRotate && delta * Vector3.up != Vector3.up;
+            float groundHeight = adjustHeight ? startPosition.y + GetGroundedRollSupport(startRotation, Vector3.zero).y : 0f;
+            float time = 0f;
+
+            while (time < duration)
+            {
+                time = Mathf.Min(time + Time.fixedDeltaTime, duration);
+                float ratio = time / duration;
+                Quaternion rotation = shouldRotate && time < duration ? Quaternion.Lerp(startRotation, targetRotation, ratio) : targetRotation;
+
+                if (shouldMove || adjustHeight)
+                {
+                    Vector3 position = time >= duration ? targetPosition : Vector3.Lerp(startPosition, targetPosition, ratio);
+                    position.y = adjustHeight ? groundHeight - GetGroundedRollSupport(rotation, Vector3.zero).y : rigidbody.position.y;
+                    rigidbody.MovePosition(position);
+                }
+
+                if (shouldRotate)
+                    rigidbody.MoveRotation(rotation);
+
+                yield return YieldCache.WaitForFixedUpdate;
+            }
+
+            if (shouldRotate)
+                UpdateGeometryData();
+        }
+
         private void UpdateGeometryData()
         {
             RotateAxisCube = _golemObject.FindCube(FindRotateAxis(Direction.Right));
