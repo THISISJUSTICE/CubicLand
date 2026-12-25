@@ -44,20 +44,29 @@ namespace Commar.CubicLand.Cube
             UpdateCubeObject();
         }
 
-        public void ApplyDamage(float selfMass, Vector3 impulse, CubeData collider, float extraDamage)
+        public int ApplyDamage(float selfMass, Vector3 impulse, CubeData collider, float extraDamage)
         {
             if (CubeData == null)
-                return;
+                return 0;
+
+            int prevHP = CubeData.StatusValue.HP;
 
             if (collider != null)
                 CubeData.ApplyDamage(selfMass, impulse, collider, extraDamage);
             else
                 CubeData.ApplyDamage(selfMass, impulse);
 
+            int changedHP = prevHP - CubeData.StatusValue.HP;
+
+            if (changedHP == 0)
+                return 0;
+
             UpdateCubeObject();
 
             if (CubeData.StatusValue.HP <= 0)
-                onCubeDestroyed.Invoke(this);
+                onCubeDestroyed?.Invoke(this);
+
+            return changedHP;
         }
 
         public void UpdateCubeObject()
