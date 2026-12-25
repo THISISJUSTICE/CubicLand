@@ -153,6 +153,14 @@ namespace Commar.CubicLand.Cube
             StartCoroutine(NormalizePoseCoroutine());
         }
 
+        private void OnGrounded()
+        {
+            _rotationAcceleration.ResetAirRotationTime();
+            _hasMovedJumping = false;
+            if (IsStun)
+                _groundSensor.ClearLandingImpact();
+        }
+
         /// <summary>
         /// 입력 허용 여부를 확인한 뒤 호출하며, 현재 상태를 읽어 이동 종류만 반환함.
         /// 공중에서는 미사용 상태의 상승 이동만 AirMove이고 나머지는 Tumble임.
@@ -245,17 +253,6 @@ namespace Commar.CubicLand.Cube
             CompleteCurrentCoroutine();
         }
 
-        /// <summary>최소 점프 높이의 도약 속도를 기준으로 현재 상승 속도에 맞춰 한 칸 이동 시간(초)을 계산함.</summary>
-        private float CalculateAirMoveDuration()
-        {
-            float gravity = Physics.gravity.y;
-            float baseVelocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.GOLEM_MIN_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
-            float baseDuration = baseVelocity / Mathf.Abs(gravity) * CubeConfig.GolemJumpMoveTimeMultiplier;
-            float velocityRatio = Mathf.Max(1f, _golemObject.Rigidbody.linearVelocity.y / baseVelocity);
-            float duration = baseDuration * Mathf.Pow(velocityRatio, CubeConfig.GolemJumpMoveTimeExponent);
-            return Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
-        }
-
         /// <summary>
         /// 공중 Roll의 실행 수명을 관리하며, 착지 전환을 포함한 전체 동작이 정상 완료된 뒤에만 Idle로 돌아감.
         /// </summary>
@@ -282,15 +279,6 @@ namespace Commar.CubicLand.Cube
             SetMotionConstraints(true, true);
             yield return _motionMotor.ChargeJump(ConsumeLandingChargeTimeRatio(), _groundSensor.GetSupportYOffset);
             CompleteCurrentCoroutine();
-        }
-
-        private bool ReleaseJumpForce()
-        {
-            if (!_motionMotor.ReleaseJumpForce())
-                return false;
-
-            _groundSensor.NotifyAirborne();
-            return true;
         }
 
         private IEnumerator ReleaseJumpCoroutine()
@@ -369,12 +357,24 @@ namespace Commar.CubicLand.Cube
             SetIdleState();
         }
 
-        private void OnGrounded()
+        /// <summary>최소 점프 높이의 도약 속도를 기준으로 현재 상승 속도에 맞춰 한 칸 이동 시간(초)을 계산함.</summary>
+        private float CalculateAirMoveDuration()
         {
-            _rotationAcceleration.ResetAirRotationTime();
-            _hasMovedJumping = false;
-            if (IsStun)
-                _groundSensor.ClearLandingImpact();
+            float gravity = Physics.gravity.y;
+            float baseVelocity = CubeUtil.CalculateLiftForce(_golemObject.Rigidbody, CubeConfig.GOLEM_MIN_JUMP_HEIGHT) / _golemObject.Rigidbody.mass;
+            float baseDuration = baseVelocity / Mathf.Abs(gravity) * CubeConfig.GolemJumpMoveTimeMultiplier;
+            float velocityRatio = Mathf.Max(1f, _golemObject.Rigidbody.linearVelocity.y / baseVelocity);
+            float duration = baseDuration * Mathf.Pow(velocityRatio, CubeConfig.GolemJumpMoveTimeExponent);
+            return Mathf.Clamp(duration, CubeConfig.GolemMinMoveTime, CubeConfig.GolemMaxMoveTime);
+        }
+
+        private bool ReleaseJumpForce()
+        {
+            if (!_motionMotor.ReleaseJumpForce())
+                return false;
+
+            _groundSensor.NotifyAirborne();
+            return true;
         }
 
         /// <summary>
