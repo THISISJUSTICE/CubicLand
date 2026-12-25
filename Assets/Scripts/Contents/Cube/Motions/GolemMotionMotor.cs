@@ -328,35 +328,6 @@ namespace Commar.CubicLand.Cube
             UpdateGeometryData();
         }
 
-        /// <summary>
-        /// 현재 자세에서 두 하단 길이로 경계 궤적을 고정함. 회전이 시작되기 전에 계산하여 중간 자세의 축 변환이 섞이지 않게 함.
-        /// 위치는 저장하지 않으며, 재개 시점의 실제 위치를 차분 이동의 출발점으로 사용함.
-        /// </summary>
-        private BoundedRollTrajectory CreateBoundedRollTrajectory(Direction direction, Quaternion targetRotation)
-        {
-            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
-            float halfLine = CubeConfig.CUBE_BASE_LENGTH / 2f;
-            float currentHeight = (GetGolemLength(Direction3D.Down) * 2f + 1f) * halfLine;
-            float nextHeight = (GetGolemLength(DirectionUtils.ConvertDirection2DTo3D(direction)) * 2f + 1f) * halfLine;
-
-            return new BoundedRollTrajectory(_golemObject.Rigidbody.rotation, targetRotation, moveDirection,
-                Vector3.Cross(Vector3.up, moveDirection).normalized,
-                Utils.GetAngleBH(nextHeight, currentHeight), Utils.GetHypotenuseBH(nextHeight, currentHeight));
-        }
-
-        /// <summary>
-        /// 원래 시작 자세에 대한 실제 자세의 회전에서 지정 축의 twist 성분을 추출하여 진행각(도)을 구함.
-        /// 명령 진행률을 사용하지 않으므로 물리 적용이 지연되거나 충돌로 자세가 달라져도 이미 돈 구간을 다시 이동하지 않음.
-        /// </summary>
-        private float GetBoundedRollAngle(BoundedRollTrajectory trajectory, Quaternion rotation)
-        {
-            Quaternion delta = rotation * Quaternion.Inverse(trajectory.initialRotation);
-            float axisComponent = Vector3.Dot(new Vector3(delta.x, delta.y, delta.z), trajectory.rotationAxis);
-            float angle = 2f * Mathf.Atan2(axisComponent, delta.w) * Mathf.Rad2Deg;
-
-            return Mathf.Clamp(Mathf.DeltaAngle(0f, angle), 0f, 90f);
-        }
-
         public IEnumerator Move(Direction direction, float duration)
         {
             Rigidbody rigidbody = _golemObject.Rigidbody;
@@ -718,6 +689,35 @@ namespace Commar.CubicLand.Cube
             }
 
             return support;
+        }
+
+        /// <summary>
+        /// 현재 자세에서 두 하단 길이로 경계 궤적을 고정함. 회전이 시작되기 전에 계산하여 중간 자세의 축 변환이 섞이지 않게 함.
+        /// 위치는 저장하지 않으며, 재개 시점의 실제 위치를 차분 이동의 출발점으로 사용함.
+        /// </summary>
+        private BoundedRollTrajectory CreateBoundedRollTrajectory(Direction direction, Quaternion targetRotation)
+        {
+            Vector3 moveDirection = _moveDirection.GetDirection(direction).normalized;
+            float halfLine = CubeConfig.CUBE_BASE_LENGTH / 2f;
+            float currentHeight = (GetGolemLength(Direction3D.Down) * 2f + 1f) * halfLine;
+            float nextHeight = (GetGolemLength(DirectionUtils.ConvertDirection2DTo3D(direction)) * 2f + 1f) * halfLine;
+
+            return new BoundedRollTrajectory(_golemObject.Rigidbody.rotation, targetRotation, moveDirection,
+                Vector3.Cross(Vector3.up, moveDirection).normalized,
+                Utils.GetAngleBH(nextHeight, currentHeight), Utils.GetHypotenuseBH(nextHeight, currentHeight));
+        }
+
+        /// <summary>
+        /// 원래 시작 자세에 대한 실제 자세의 회전에서 지정 축의 twist 성분을 추출하여 진행각(도)을 구함.
+        /// 명령 진행률을 사용하지 않으므로 물리 적용이 지연되거나 충돌로 자세가 달라져도 이미 돈 구간을 다시 이동하지 않음.
+        /// </summary>
+        private float GetBoundedRollAngle(BoundedRollTrajectory trajectory, Quaternion rotation)
+        {
+            Quaternion delta = rotation * Quaternion.Inverse(trajectory.initialRotation);
+            float axisComponent = Vector3.Dot(new Vector3(delta.x, delta.y, delta.z), trajectory.rotationAxis);
+            float angle = 2f * Mathf.Atan2(axisComponent, delta.w) * Mathf.Rad2Deg;
+
+            return Mathf.Clamp(Mathf.DeltaAngle(0f, angle), 0f, 90f);
         }
     }
 }
