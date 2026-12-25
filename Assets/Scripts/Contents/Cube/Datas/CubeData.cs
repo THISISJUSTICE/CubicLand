@@ -85,13 +85,11 @@ namespace Commar.CubicLand.Cube
 
         private void ApplyDamage(int rawDamage, float selfMass, Vector3 impulse)
         {
-            // 충격량에 따라 데미지 비율 변경
-            float damage = Mathf.Round(rawDamage *
-                Mathf.Clamp01(impulse.magnitude / CubeConfig.DamageScalingFactor));
-
-            // 물리 충격량에 따른 추가 데미지 반영
-            damage += Mathf.Min(rawDamage * CubeConfig.MaxAdditionalImpulseDamageMultiplier,
-                impulse.magnitude / selfMass * CubeConfig.AdditionalDamageImpulseDivisor);
+            // 충격량에 따라 데미지 비율 설정
+            float referenceSpeed = Mathf.Sqrt(2f * Mathf.Abs(Physics.gravity.y) * CubeConfig.GOLEM_MIN_JUMP_HEIGHT)
+                * CubeConfig.DamageReferenceSpeedMultiplier;
+            float impactRatio = (impulse.magnitude / selfMass) / referenceSpeed;
+            float damage = rawDamage * Mathf.Min(impactRatio, CubeConfig.MaxImpulseDamageMultiplier);
 
             // 방어 스텟에 따른 데미지 감소
             damage *= Mathf.Exp(-StatusValue.Armor / CubeConfig.ArmorExponentialScale);
